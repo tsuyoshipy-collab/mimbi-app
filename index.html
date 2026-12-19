@@ -10,11 +10,16 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { background: #0e1320; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
-    .card { background: #1a1f2d; border: 1px solid #303443; border-radius: 22px; }
+    .card { background: #1a1f2d; border: 1px solid #303443; border-radius: 22px; overflow: hidden; }
     input, select, textarea { background: #0e1320; border: 1px solid #303443; color: #fff; border-radius: 14px; padding: 12px 13px; width: 100%; outline: none; font-size: 14px; }
     input:focus, select:focus, textarea:focus { border-color: #46f1cd; }
     .btn-mint { background: #46f1cd; color: #002019; font-weight: 800; border-radius: 16px; padding: 14px; width: 100%; transition: 0.15s; }
     .btn-mint:active { transform: scale(0.98); }
+    .acc-header { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; text-align: left; cursor: pointer; user-select: none; }
+    .acc-header:active { background: rgba(255, 255, 255, 0.03); }
+    .acc-body { padding: 0 20px 20px 20px; border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 14px; }
+    .acc-chevron { transition: transform 0.2s ease; display: inline-block; font-size: 12px; color: #94a3b8; }
+    .acc-open .acc-chevron { transform: rotate(180deg); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between p-4 pb-10">
@@ -25,7 +30,7 @@
       <img src="./logo-banner.png" alt="Mimbí 電設" class="w-56 mx-auto rounded-2xl shadow-xl border border-white/10" />
       <div>
         <img src="./logo-header.png" alt="Mimbi" class="h-10 mx-auto object-contain" />
-        <p class="text-xs text-slate-400 mt-1">電気工事士 • Asistencia en Genba & Gestión Fiscal</p>
+        <p class="text-xs text-slate-400 mt-1">電気工事士 • Asistencia en Genba &amp; Gestión Fiscal</p>
       </div>
     </div>
     <div class="card p-6 space-y-4">
@@ -37,7 +42,7 @@
   </div>
 
   <!-- PANTALLA PRINCIPAL APP -->
-  <div id="viewApp" class="max-w-md mx-auto w-full space-y-4 hidden">
+  <div id="viewApp" class="max-w-md mx-auto w-full space-y-3.5 hidden">
     <header class="flex items-center justify-between py-2 border-b border-white/5">
       <div class="flex items-center gap-3">
         <img src="./icon-192.png" alt="Icono" class="w-11 h-11 rounded-xl border border-white/10 shadow" />
@@ -53,16 +58,13 @@
       </div>
     </header>
 
-    <!-- AVISO FLOTANTE DE OPERACIÓN -->
     <div id="toastMsg" class="p-3.5 rounded-2xl text-xs font-bold text-center hidden"></div>
 
-    <!-- BANNER ROJO SI OLVIDÓ MARCAR ASISTENCIA HOY -->
     <div id="bannerOlvidoAsistencia" class="p-4 rounded-2xl bg-rose-500/20 border border-rose-500/50 text-rose-200 space-y-1 hidden">
       <p class="text-xs font-black uppercase tracking-wide text-rose-300">⚠️ Aún no marcaste tu asistencia de hoy</p>
       <p class="text-[11px] text-rose-100/90">Selecciona tu Genba abajo y toca <b>Marcar Entrada con GPS</b> para registrar tu jornada.</p>
     </div>
 
-    <!-- CONTENEDOR DE NOTIFICACIONES RECIBIDAS (EJ: SALARIO DEPOSITADO) -->
     <div id="contenedorAvisos" class="space-y-2.5 hidden"></div>
 
     <!-- RESUMEN RÁPIDO DEL TRABAJADOR -->
@@ -81,56 +83,69 @@
       </div>
     </div>
 
-    <!-- BLOQUE 1: MARCAR ASISTENCIA Y HORAS EXTRA (SIN YASUMI PROPIO) -->
-    <div class="card p-5 space-y-3.5">
-      <div class="flex justify-between items-center">
-        <h3 class="font-extrabold text-sm uppercase tracking-wider text-[#46f1cd]">📍 Mi Asistencia & Extras</h3>
-        <span id="lblFechaHoy" class="text-xs text-slate-400 font-bold"></span>
-      </div>
-      <div>
-        <label class="text-[11px] text-slate-400 font-bold uppercase">Genba (現場)</label>
-        <select id="selGenba"></select>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="text-[11px] text-slate-400 font-bold uppercase">Turno</label>
-          <select id="selTurno">
-            <option value="DIA">☀️ DÍA</option>
-            <option value="NOCHE">🌙 NOCHE</option>
-          </select>
+    <!-- ACORDEÓN 1: MI ASISTENCIA Y EXTRAS (ABIERTO POR DEFECTO) -->
+    <div id="accAsistencia" class="card acc-open">
+      <button type="button" class="acc-header" onclick="toggleAcordeon('accAsistencia')">
+        <span class="font-extrabold text-sm uppercase tracking-wider text-[#46f1cd]">📍 Mi Asistencia &amp; Extras</span>
+        <div class="flex items-center gap-2.5">
+          <span id="lblFechaHoy" class="text-[11px] text-slate-400 font-bold"></span>
+          <span class="acc-chevron">▼</span>
         </div>
-        <div>
-          <label class="text-[11px] text-amber-300 font-bold uppercase">Horas Extra (Opc.)</label>
-          <input type="number" id="inpHorasExtra" step="0.5" min="0.5" placeholder="Ej: 1.5" />
-        </div>
-      </div>
+      </button>
 
-      <button id="btnMarcarDia" onclick="enviarAsistencia()" class="btn-mint uppercase tracking-wider shadow-lg">
-        ✅ Marcar Entrada con GPS
-      </button>
-      <button id="btnMarcarExtra" onclick="enviarHorasExtra()" class="w-full py-3 rounded-2xl bg-indigo-600/30 border border-indigo-500/50 text-indigo-200 font-bold text-xs uppercase tracking-wider">
-        ⏰ Enviar Solicitud de Horas Extra
-      </button>
+      <div class="acc-body space-y-3.5">
+        <div>
+          <label class="text-[11px] text-slate-400 font-bold uppercase">Genba (現場)</label>
+          <select id="selGenba"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] text-slate-400 font-bold uppercase">Turno</label>
+            <select id="selTurno">
+              <option value="DIA">☀️ DÍA</option>
+              <option value="NOCHE">🌙 NOCHE</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] text-amber-300 font-bold uppercase">Horas Extra (Opc.)</label>
+            <input type="number" id="inpHorasExtra" step="0.5" min="0.5" placeholder="Ej: 1.5" />
+          </div>
+        </div>
+
+        <button id="btnMarcarDia" onclick="enviarAsistencia()" class="btn-mint uppercase tracking-wider shadow-lg">
+          ✅ Marcar Entrada con GPS
+        </button>
+        <button id="btnMarcarExtra" onclick="enviarHorasExtra()" class="w-full py-3 rounded-2xl bg-indigo-600/30 border border-indigo-500/50 text-indigo-200 font-bold text-xs uppercase tracking-wider">
+          ⏰ Enviar Solicitud de Horas Extra
+        </button>
+      </div>
     </div>
 
-    <!-- BLOQUE 2: EXCLUSIVO SUPERVISOR Y ADMIN (APROBAR EXTRAS + MARCAR YASUMI A LOS DEMÁS) -->
-    <div id="boxGestor" class="card p-5 space-y-4 border-indigo-400/40 hidden">
-      <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-sm uppercase tracking-wider text-indigo-300">🛡️ Panel Supervisor / Admin</h3>
-        <span id="badgePendientes" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-400 text-slate-950">0</span>
-      </div>
+    <!-- ACORDEÓN 2: SUPERVISOR Y ADMIN (APROBAR EXTRAS / NOCHE) -->
+    <div id="boxGestorPendientes" class="card border-indigo-400/40 hidden">
+      <button type="button" class="acc-header" onclick="toggleAcordeon('boxGestorPendientes')">
+        <span class="font-extrabold text-sm uppercase tracking-wider text-indigo-300">⏳ Aprobar Extras / Noche</span>
+        <div class="flex items-center gap-2.5">
+          <span id="badgePendientes" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-400 text-slate-950">0</span>
+          <span class="acc-chevron">▼</span>
+        </div>
+      </button>
 
-      <!-- A) SOLICITUDES PENDIENTES DE HORAS EXTRA / TURNO NOCHE -->
-      <div class="space-y-2">
-        <p class="text-[11px] font-bold uppercase text-slate-400">⏳ Peticiones de Horas Extra / Noche</p>
+      <div class="acc-body hidden">
         <div id="listaPendientes" class="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
           <p class="text-xs text-slate-500 italic">No hay peticiones pendientes.</p>
         </div>
       </div>
+    </div>
 
-      <!-- B) MARCAR YASUMI AL PERSONAL -->
-      <div class="pt-3 border-t border-white/10 space-y-2.5">
-        <p class="text-[11px] font-bold uppercase text-sky-300">🏖️ Marcar Yasumi a Trabajador</p>
+    <!-- ACORDEÓN 3: SUPERVISOR Y ADMIN (MARCAR YASUMI A EQUIPO) -->
+    <div id="boxGestorYasumi" class="card border-sky-400/40 hidden">
+      <button type="button" class="acc-header" onclick="toggleAcordeon('boxGestorYasumi')">
+        <span class="font-extrabold text-sm uppercase tracking-wider text-sky-300">🏖️ Marcar Yasumi a Equipo</span>
+        <span class="acc-chevron">▼</span>
+      </button>
+
+      <div class="acc-body space-y-2.5 hidden">
         <select id="selTrabajadorYasumi" class="text-xs"></select>
         <div class="grid grid-cols-2 gap-2">
           <input type="date" id="inpFechaAdminYasumi" class="text-xs" />
@@ -142,12 +157,48 @@
       </div>
     </div>
 
-    <!-- BLOQUE 3: EXCLUSIVO ADMIN (AVISO SALARIO DEPOSITADO + ESCÁNER RECIBOS IA) -->
-    <div id="boxAdminExclusivo" class="space-y-4 hidden">
+    <!-- ACORDEÓN 4: SUPERVISOR (SOLO GASOLINA/PARKING) Y ADMIN (TODOS LOS RECIBOS) -->
+    <div id="boxGestorOCR" class="card border-[#46f1cd]/40 hidden">
+      <button type="button" class="acc-header" onclick="toggleAcordeon('boxGestorOCR')">
+        <span id="lblTituloOCR" class="font-extrabold text-sm uppercase tracking-wider text-amber-300">🧾 Escáner Recibos (青色申告)</span>
+        <span class="acc-chevron">▼</span>
+      </button>
 
-      <!-- ENVIAR NOTIFICACIÓN DE SALARIO DEPOSITADO -->
-      <div class="card p-5 space-y-3 border-emerald-400/40">
-        <h3 class="font-extrabold text-sm uppercase tracking-wider text-emerald-300">💸 Avisar Salario Depositado</h3>
+      <div class="acc-body space-y-3.5 hidden">
+        <div>
+          <label class="text-[11px] text-slate-400 font-bold uppercase">Tipo de Gasto</label>
+          <select id="selCategoriaRecibo" class="text-xs mt-1"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <select id="selMetodoPago" class="text-xs">
+            <option value="Efectivo">💴 Efectivo</option>
+            <option value="Tarjeta Empresa">💳 Tarjeta</option>
+            <option value="PayPay / IC">📲 PayPay / IC</option>
+            <option value="ETC">🛣️ ETC</option>
+          </select>
+          <input type="text" id="inpMotivoRecibo" placeholder="Nota (ej: Parking obra)" class="text-xs" />
+        </div>
+
+        <input type="file" id="camRecibo" accept="image/*" capture="environment" class="hidden" onchange="procesarReciboCamara(this)" />
+        <button id="btnCamaraOCR" onclick="document.getElementById('camRecibo').click()" class="w-full py-4 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg">
+          📸 Sacar Foto a Recibo y Archivar
+        </button>
+
+        <a id="lnkPanelAdmin" href="#" target="_blank" class="block text-center py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 hidden">
+          💻 Abrir Panel Ejecutivo Completo
+        </a>
+      </div>
+    </div>
+
+    <!-- ACORDEÓN 5: EXCLUSIVO ADMIN (AVISAR SALARIO DEPOSITADO) -->
+    <div id="boxAdminSalario" class="card border-emerald-400/40 hidden">
+      <button type="button" class="acc-header" onclick="toggleAcordeon('boxAdminSalario')">
+        <span class="font-extrabold text-sm uppercase tracking-wider text-emerald-300">💸 Avisar Salario Depositado</span>
+        <span class="acc-chevron">▼</span>
+      </button>
+
+      <div class="acc-body space-y-3 hidden">
         <div class="grid grid-cols-2 gap-2">
           <select id="selDestinatarioAviso" class="text-xs">
             <option value="TODOS">👥 Todo el equipo</option>
@@ -166,30 +217,8 @@
           📲 Enviar Notificación a los Teléfonos
         </button>
       </div>
-
-      <!-- ESCÁNER DE RECIBOS IA -->
-      <div class="card p-5 space-y-3.5 border-[#46f1cd]/40">
-        <h3 class="font-extrabold text-sm uppercase tracking-wider text-amber-300">🧾 Escáner Rápido Recibos (青色申告)</h3>
-        <div class="grid grid-cols-2 gap-2.5">
-          <select id="selMetodoPago" class="text-xs">
-            <option value="Efectivo">💴 Efectivo</option>
-            <option value="Tarjeta Empresa">💳 Tarjeta</option>
-            <option value="PayPay / IC">📲 PayPay / IC</option>
-            <option value="ETC">🛣️ ETC</option>
-          </select>
-          <input type="text" id="inpMotivoRecibo" placeholder="Motivo (ej: Bebidas obra)" class="text-xs" />
-        </div>
-
-        <input type="file" id="camRecibo" accept="image/*" capture="environment" class="hidden" onchange="procesarReciboCamara(this)" />
-        <button id="btnCamaraOCR" onclick="document.getElementById('camRecibo').click()" class="w-full py-4 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg">
-          📸 Sacar Foto a Recibo y Archivar
-        </button>
-
-        <a id="lnkPanelAdmin" href="#" target="_blank" class="block text-center py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700">
-          💻 Abrir Panel Ejecutivo Completo
-        </a>
-      </div>
     </div>
+
   </div>
 
   <script>
@@ -201,6 +230,24 @@
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").then(r => { swReg = r; }).catch(() => {});
+    }
+
+    function toggleAcordeon(idCard, forzarAbrir = null) {
+      const card = document.getElementById(idCard);
+      if (!card) return;
+      const body = card.querySelector(".acc-body");
+      if (!body) return;
+
+      const estaAbierto = !body.classList.contains("hidden");
+      const abrir = forzarAbrir !== null ? forzarAbrir : !estaAbierto;
+
+      if (abrir) {
+        body.classList.remove("hidden");
+        card.classList.add("acc-open");
+      } else {
+        body.classList.add("hidden");
+        card.classList.remove("acc-open");
+      }
     }
 
     function ahoraJSTPartes() {
@@ -219,6 +266,32 @@
     function esGestor(rol) {
       const r = String(rol || "").toUpperCase();
       return r === "ADMIN" || r === "SUPERVISOR";
+    }
+
+    function configurarPermisosEscaneo(rol) {
+      const selCat = document.getElementById("selCategoriaRecibo");
+      const titulo = document.getElementById("lblTituloOCR");
+      const lnkAdmin = document.getElementById("lnkPanelAdmin");
+
+      if (String(rol || "").toUpperCase() === "ADMIN") {
+        titulo.textContent = "🧾 Escáner Recibos (青色申告)";
+        lnkAdmin.classList.remove("hidden");
+        selCat.innerHTML = `
+          <option value="AUTO">🤖 Detección automática IA (Todos)</option>
+          <option value="ESTACIONAMIENTO">🅿️ Estacionamiento / Coin Parking</option>
+          <option value="GASOLINA">⛽ Gasolina / Combustible</option>
+          <option value="PEAJE">🛣️ Peaje / Autopista (ETC)</option>
+          <option value="HERRAMIENTAS">🧰 Herramientas / Materiales</option>
+          <option value="HIDRATACION">🥤 Bebidas / Konbini Obra</option>
+        `;
+      } else {
+        titulo.textContent = "⛽🅿️ Recibos Gasolina / Parking";
+        lnkAdmin.classList.add("hidden");
+        selCat.innerHTML = `
+          <option value="ESTACIONAMIENTO">🅿️ Estacionamiento / Coin Parking</option>
+          <option value="GASOLINA">⛽ Gasolina / Combustible</option>
+        `;
+      }
     }
 
     function revisarBotonPermisoNotif() {
@@ -266,7 +339,6 @@
 
       const jst = ahoraJSTPartes();
       const minutosDia = jst.hh * 60 + jst.mm;
-      // Lunes a Sábado después de las 08:30 AM hora de Japón
       if (!jst.esDomingo && minutosDia >= (8 * 60 + 30)) {
         banner.classList.remove("hidden");
         const claveRecordatorio = "mimbi_notif_olvido_" + jst.fecha + "_" + sesion.usuario;
@@ -293,7 +365,6 @@
 
       cont.classList.remove("hidden");
       cont.innerHTML = avisos.map(a => {
-        // Disparar notificación en la barra de Android una sola vez por ID de aviso
         const keyNotif = "mimbi_aviso_push_" + a.id;
         if (!localStorage.getItem(keyNotif)) {
           localStorage.setItem(keyNotif, "1");
@@ -375,7 +446,6 @@
         sincronizarDatos();
       }
 
-      // Chequeo automático cada 3 minutos y cada vez que vuelve a abrir la pantalla del celular
       setInterval(() => { if (sesion) sincronizarDatos(false); }, 180000);
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible" && sesion) sincronizarDatos(false);
@@ -411,7 +481,6 @@
           poblarTrabajadores(r.trabajadores || []);
           renderizarPendientes(r.pendientes || []);
         }
-        // Solicitar permiso de notificaciones al entrar por primera vez
         if ("Notification" in window && Notification.permission === "default") {
           activarNotificaciones();
         }
@@ -433,15 +502,20 @@
       revisarBotonPermisoNotif();
 
       if (esGestor(sesion.rol)) {
-        document.getElementById("boxGestor").classList.remove("hidden");
+        document.getElementById("boxGestorPendientes").classList.remove("hidden");
+        document.getElementById("boxGestorYasumi").classList.remove("hidden");
+        document.getElementById("boxGestorOCR").classList.remove("hidden");
+        configurarPermisosEscaneo(sesion.rol);
       } else {
-        document.getElementById("boxGestor").classList.add("hidden");
+        document.getElementById("boxGestorPendientes").classList.add("hidden");
+        document.getElementById("boxGestorYasumi").classList.add("hidden");
+        document.getElementById("boxGestorOCR").classList.add("hidden");
       }
 
       if (sesion.rol === "ADMIN") {
-        document.getElementById("boxAdminExclusivo").classList.remove("hidden");
+        document.getElementById("boxAdminSalario").classList.remove("hidden");
       } else {
-        document.getElementById("boxAdminExclusivo").classList.add("hidden");
+        document.getElementById("boxAdminSalario").classList.add("hidden");
       }
     }
 
@@ -455,7 +529,6 @@
 
     function poblarTrabajadores(lista) {
       if (!lista || !lista.length) return;
-      // Para asignar Yasumi (excluye al propio usuario si prefiere ver primero a los demás, pero lista a todo el personal)
       const otrosPrimero = [...lista].sort((a, b) => {
         if (a.usuario === sesion.usuario) return 1;
         if (b.usuario === sesion.usuario) return -1;
@@ -467,7 +540,6 @@
       selY.innerHTML = otrosPrimero.map(t => `<option value="${t.usuario}">${t.nombre} (${t.rol})</option>`).join("");
       if (valPrevY && otrosPrimero.some(t => t.usuario === valPrevY)) selY.value = valPrevY;
 
-      // Selector destinatarios para notificación de Salario (Admin)
       const selDest = document.getElementById("selDestinatarioAviso");
       if (selDest) {
         const prevD = selDest.value || "TODOS";
@@ -482,8 +554,12 @@
       const badge = document.getElementById("badgePendientes");
       badge.textContent = lista.length;
 
+      if (lista.length > 0) {
+        toggleAcordeon("boxGestorPendientes", true);
+      }
+
       if (!lista.length) {
-        cont.innerHTML = `<p class="text-xs text-slate-500 italic py-2">No hay peticiones pendientes por aprobar.</p>`;
+        cont.innerHTML = `<p class="text-xs text-slate-500 italic py-1">No hay peticiones pendientes por aprobar.</p>`;
         return;
       }
 
@@ -734,6 +810,9 @@
 
         const r = await llamarAPI({
           action: "escanearReciboRapido",
+          ejecutorUsuario: sesion.usuario,
+          ejecutorNombre: sesion.nombre,
+          categoriaFija: document.getElementById("selCategoriaRecibo").value,
           archivoBase64: b64,
           metodoPago: document.getElementById("selMetodoPago").value,
           motivo: document.getElementById("inpMotivoRecibo").value,
