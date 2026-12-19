@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0e1320" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Mimbí 電設 Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0e1320; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .card { background: #1a1f2d; border: 1px solid #303443; border-radius: 22px; }
+    input, select { background: #0e1320; border: 1px solid #303443; color: #fff; border-radius: 14px; padding: 13px; width: 100%; outline: none; font-size: 15px; }
+    input:focus, select:focus { border-color: #46f1cd; }
+    .btn-mint { background: #46f1cd; color: #002019; font-weight: 800; border-radius: 16px; padding: 15px; width: 100%; transition: 0.15s; }
+    .btn-mint:active { transform: scale(0.98); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-4 pb-8">
+
+  <!-- PANTALLA LOGIN CON EL LOGO ILUSTRADO COMPLETO -->
+  <div id="viewLogin" class="my-auto max-w-sm mx-auto w-full space-y-5">
+    <div class="text-center space-y-3">
+      <img src="./logo-banner.png" alt="Mimbí 電設" class="w-56 mx-auto rounded-2xl shadow-xl border border-white/10" />
+      <div>
+        <img src="./logo-header.png" alt="Mimbi" class="h-10 mx-auto object-contain" />
+        <p class="text-xs text-slate-400 mt-1">電気工事士 • Asistencia en Genba &amp; Gestión Fiscal</p>
+      </div>
+    </div>
+    <div class="card p-6 space-y-4">
+      <input type="text" id="inpUser" placeholder="Usuario ID" autocomplete="username" />
+      <input type="password" id="inpPass" placeholder="Contraseña" autocomplete="current-password" />
+      <button id="btnLogin" onclick="iniciarSesion()" class="btn-mint uppercase tracking-wider">Entrar</button>
+      <p id="msgLogin" class="text-xs text-center text-rose-400 hidden"></p>
+    </div>
+  </div>
+
+  <!-- PANTALLA PRINCIPAL APP CON EL LOGO TIPOGRÁFICO ZUMEN EN CABECERA -->
+  <div id="viewApp" class="max-w-md mx-auto w-full space-y-4 hidden">
+    <header class="flex items-center justify-between py-2 border-b border-white/5">
+      <div class="flex items-center gap-3">
+        <img src="./icon-192.png" alt="Icono" class="w-11 h-11 rounded-xl border border-white/10 shadow" />
+        <div>
+          <img src="./logo-header.png" alt="Mimbi" class="h-6 object-contain" />
+          <p class="text-[11px] text-slate-300 font-bold mt-0.5"><span id="lblNombre">Hola</span> • <span class="text-[#46f1cd]" id="lblRol">FUNCIONARIO</span></p>
+        </div>
+      </div>
+      <button onclick="salir()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-rose-300 text-xs font-bold border border-slate-700">Salir</button>
+    </header>
+
+    <!-- RESUMEN RÁPIDO DEL TRABAJADOR -->
+    <div class="card p-4 grid grid-cols-3 gap-2 text-center">
+      <div>
+        <p class="text-[10px] text-slate-400 uppercase font-bold">Días Mes</p>
+        <p id="kpiDias" class="text-xl font-black text-[#46f1cd]">-</p>
+      </div>
+      <div>
+        <p class="text-[10px] text-slate-400 uppercase font-bold">Extras</p>
+        <p id="kpiExtras" class="text-xl font-black text-amber-400">-</p>
+      </div>
+      <div>
+        <p class="text-[10px] text-slate-400 uppercase font-bold">Acumulado</p>
+        <p id="kpiSalario" class="text-base font-black text-white mt-0.5">-</p>
+      </div>
+    </div>
+
+    <!-- BLOQUE 1: MARCAR ASISTENCIA CON GPS -->
+    <div class="card p-5 space-y-3.5">
+      <div class="flex justify-between items-center">
+        <h3 class="font-extrabold text-sm uppercase tracking-wider text-[#46f1cd]">📍 Marcar Asistencia Hoy</h3>
+        <span id="lblFechaHoy" class="text-xs text-slate-400 font-bold"></span>
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-400 font-bold uppercase">Genba (現場)</label>
+        <select id="selGenba"></select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-[11px] text-slate-400 font-bold uppercase">Turno</label>
+          <select id="selTurno">
+            <option value="DIA">☀️ DÍA</option>
+            <option value="NOCHE">🌙 NOCHE</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] text-amber-300 font-bold uppercase">Horas Extra (Opc.)</label>
+          <input type="number" id="inpHorasExtra" step="0.5" min="0.5" placeholder="Ej: 1.5" />
+        </div>
+      </div>
+
+      <button id="btnMarcarDia" onclick="enviarAsistencia()" class="btn-mint uppercase tracking-wider shadow-lg">
+        ✅ Marcar Entrada con GPS
+      </button>
+      <button id="btnMarcarExtra" onclick="enviarHorasExtra()" class="w-full py-3 rounded-2xl bg-indigo-600/30 border border-indigo-500/50 text-indigo-200 font-bold text-xs uppercase tracking-wider">
+        ⏰ Enviar Solo Horas Extra
+      </button>
+    </div>
+
+    <!-- BLOQUE 2: EXCLUSIVO ADMIN (ESCÁNER DE RECIBOS IA + ACCESO AL PANEL COMPLETO) -->
+    <div id="boxAdminOCR" class="card p-5 space-y-3.5 border-[#46f1cd]/40 hidden">
+      <h3 class="font-extrabold text-sm uppercase tracking-wider text-amber-300">🧾 Escáner Rápido Recibos (青色申告)</h3>
+      <div class="grid grid-cols-2 gap-2.5">
+        <select id="selMetodoPago" class="text-xs">
+          <option value="Efectivo">💴 Efectivo</option>
+          <option value="Tarjeta Empresa">💳 Tarjeta</option>
+          <option value="PayPay / IC">📲 PayPay / IC</option>
+          <option value="ETC">🛣️ ETC</option>
+        </select>
+        <input type="text" id="inpMotivoRecibo" placeholder="Motivo (ej: Bebidas obra)" class="text-xs" />
+      </div>
+
+      <input type="file" id="camRecibo" accept="image/*" capture="environment" class="hidden" onchange="procesarReciboCamara(this)" />
+      <button id="btnCamaraOCR" onclick="document.getElementById('camRecibo').click()" class="w-full py-4 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg">
+        📸 Sacar Foto a Recibo y Archivar
+      </button>
+
+      <a id="lnkPanelAdmin" href="#" target="_blank" class="block text-center py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700">
+        💻 Abrir Panel Ejecutivo Completo
+      </a>
+    </div>
+
+    <div id="toastMsg" class="p-3.5 rounded-2xl text-xs font-bold text-center hidden"></div>
+  </div>
+
+  <script>
+    // 👇 1. PEGA AQUÍ TU URL /exec DE GOOGLE APPS SCRIPT Y LA MISMA CLAVE DE 10_api_movil.gs
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbyA-kWeMw5GXS0fOMFnN-_O2S7QjAv6cq22DAPAotGEdG5jhyvOx2OFCXLFq4-mDroYCQ/exec";
+    const API_KEY = "MIMBI_2026_CLAVE_PRIVADA";
+
+    let sesion = null;
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    function fechaHoyJST() {
+      return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
+    }
+
+    function mostrarAviso(texto, ok = true) {
+      const el = document.getElementById("toastMsg");
+      el.textContent = texto;
+      el.className = `p-3.5 rounded-2xl text-xs font-bold text-center ${ok ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" : "bg-rose-500/20 text-rose-300 border border-rose-500/40"}`;
+      el.classList.remove("hidden");
+    }
+
+    async function llamarAPI(payload) {
+      const res = await fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ ...payload, apiKey: API_KEY })
+      });
+      return await res.json();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("lblFechaHoy").textContent = fechaHoyJST();
+      document.getElementById("lnkPanelAdmin").href = GAS_URL + "?page=login";
+      const guardado = localStorage.getItem("mimbi_android_user");
+      if (guardado) {
+        sesion = JSON.parse(guardado);
+        mostrarPantallaApp();
+        sincronizarDatos();
+      }
+    });
+
+    async function iniciarSesion() {
+      const btn = document.getElementById("btnLogin");
+      const msg = document.getElementById("msgLogin");
+      msg.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+
+      try {
+        const r = await llamarAPI({
+          action: "login",
+          usuario: document.getElementById("inpUser").value,
+          password: document.getElementById("inpPass").value
+        });
+        if (!r.ok) {
+          msg.textContent = r.message || "Error de acceso";
+          msg.classList.remove("hidden");
+          return;
+        }
+        sesion = r.user;
+        localStorage.setItem("mimbi_android_user", JSON.stringify(sesion));
+        poblarGenbas(r.genbas || []);
+        mostrarPantallaApp();
+        sincronizarDatos();
+      } catch (e) {
+        msg.textContent = "Error de conexión con el servidor.";
+        msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Entrar";
+      }
+    }
+
+    function mostrarPantallaApp() {
+      document.getElementById("viewLogin").classList.add("hidden");
+      document.getElementById("viewApp").classList.remove("hidden");
+      document.getElementById("lblNombre").textContent = sesion.nombre;
+      document.getElementById("lblRol").textContent = sesion.rol;
+      if (sesion.rol === "ADMIN") {
+        document.getElementById("boxAdminOCR").classList.remove("hidden");
+      }
+    }
+
+    function poblarGenbas(lista) {
+      const sel = document.getElementById("selGenba");
+      if (!lista.length) return;
+      sel.innerHTML = lista.map(g => `<option value="${g.codigo}">${g.nombre}</option>`).join("");
+    }
+
+    async function sincronizarDatos() {
+      try {
+        const r = await llamarAPI({ action: "sincronizarInicio", usuario: sesion.usuario });
+        if (r.ok) {
+          if (r.genbas) poblarGenbas(r.genbas);
+          if (r.resumen) {
+            document.getElementById("kpiDias").textContent = r.resumen.dias;
+            document.getElementById("kpiExtras").textContent = r.resumen.extras + "h";
+            document.getElementById("kpiSalario").textContent = "¥" + Number(r.resumen.salarioEstimado || 0).toLocaleString();
+          }
+        }
+      } catch (e) {}
+    }
+
+    function obtenerGPS() {
+      return new Promise(resolve => {
+        if (!navigator.geolocation) return resolve({ lat: "", lng: "" });
+        navigator.geolocation.getCurrentPosition(
+          pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => resolve({ lat: "", lng: "" }),
+          { enableHighAccuracy: true, timeout: 7000 }
+        );
+      });
+    }
+
+    async function enviarAsistencia() {
+      const btn = document.getElementById("btnMarcarDia");
+      const sel = document.getElementById("selGenba");
+      btn.disabled = true;
+      btn.textContent = "📡 Obteniendo GPS y guardando...";
+
+      try {
+        const gps = await obtenerGPS();
+        const r = await llamarAPI({
+          action: "marcarAsistencia",
+          usuario: sesion.usuario,
+          nombreCompleto: sesion.nombre,
+          fechaTrabajo: fechaHoyJST(),
+          turno: document.getElementById("selTurno").value,
+          codigoLugar: sel.value,
+          lugarTexto: sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "",
+          latitud: gps.lat,
+          longitud: gps.lng
+        });
+        mostrarAviso(r.message, r.ok);
+        if (r.ok) sincronizarDatos();
+      } catch (e) {
+        mostrarAviso("Fallo de red al registrar asistencia.", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✅ Marcar Entrada con GPS";
+      }
+    }
+
+    async function enviarHorasExtra() {
+      const horas = document.getElementById("inpHorasExtra").value;
+      if (!horas || parseFloat(horas) <= 0) return mostrarAviso("Escribe la cantidad de horas extra.", false);
+
+      const btn = document.getElementById("btnMarcarExtra");
+      const sel = document.getElementById("selGenba");
+      btn.disabled = true;
+      btn.textContent = "Enviando...";
+
+      try {
+        const r = await llamarAPI({
+          action: "marcarExtra",
+          usuario: sesion.usuario,
+          nombreCompleto: sesion.nombre,
+          fechaTrabajo: fechaHoyJST(),
+          codigoLugar: sel.value,
+          lugarTexto: sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "",
+          horasExtra: horas
+        });
+        mostrarAviso(r.message, r.ok);
+        if (r.ok) document.getElementById("inpHorasExtra").value = "";
+      } catch (e) {
+        mostrarAviso("Error de conexión.", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "⏰ Enviar Solo Horas Extra";
+      }
+    }
+
+    function comprimirFoto(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height, max = 1500;
+            if (w > max || h > max) {
+              if (w > h) { h = Math.round((h * max) / w); w = max; }
+              else { w = Math.round((w * max) / h); h = max; }
+            }
+            const c = document.createElement("canvas");
+            c.width = w; c.height = h;
+            c.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL("image/jpeg", 0.82));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function procesarReciboCamara(input, forzar = false, b64Previo = null) {
+      const file = input && input.files ? input.files[0] : null;
+      if (!file && !b64Previo) return;
+
+      const btn = document.getElementById("btnCamaraOCR");
+      btn.disabled = true;
+      btn.textContent = "🤖 Gemini IA leyendo y archivando...";
+
+      try {
+        const b64 = b64Previo || await comprimirFoto(file);
+        if (input) input.value = "";
+        const sel = document.getElementById("selGenba");
+
+        const r = await llamarAPI({
+          action: "escanearReciboRapido",
+          archivoBase64: b64,
+          metodoPago: document.getElementById("selMetodoPago").value,
+          motivo: document.getElementById("inpMotivoRecibo").value,
+          genba: sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "",
+          forzarDuplicado: forzar
+        });
+
+        if (!r.ok && r.posibleDuplicado) {
+          if (confirm(`⚠️ ${r.message}\n\n¿Es otra compra distinta y deseas guardarla igual?`)) {
+            return await procesarReciboCamara(null, true, b64);
+          }
+          mostrarAviso("Recibo duplicado descartado.", false);
+          return;
+        }
+
+        if (!r.ok) {
+          mostrarAviso(r.message || "No se pudo archivar el recibo.", false);
+          return;
+        }
+
+        mostrarAviso(`✅ Guardado: ${r.proveedor} • ¥${Number(r.monto).toLocaleString()} (${r.kamoku})`, true);
+      } catch (e) {
+        mostrarAviso("Error al enviar la foto.", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "📸 Sacar Foto a Recibo y Archivar";
+      }
+    }
+
+    function salir() {
+      localStorage.removeItem("mimbi_android_user");
+      location.reload();
+    }
+  </script>
+</body>
+</html>
