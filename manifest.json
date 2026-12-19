@@ -2,22 +2,22 @@
   "id": "/mimbi-app/",
   "name": "Mimbí 電設 Pro",
   "short_name": "Mimbí Pro",
-  "description": "Control de Asistencia en Genba y Escáner Contable Mimbí 電設",
-  "start_url": "./index.html",
-  "scope": "./",
+  "description": "Control de asistencia en Genba y gestión fiscal Mimbí 電設",
+  "start_url": "/mimbi-app/index.html",
+  "scope": "/mimbi-app/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0e1320",
   "theme_color": "#0e1320",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "/mimbi-app/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "/mimbi-app/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
