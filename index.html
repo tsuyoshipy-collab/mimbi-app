@@ -19,13 +19,13 @@
 </head>
 <body class="min-h-screen flex flex-col justify-between p-4 pb-8">
 
-  <!-- PANTALLA LOGIN CON EL LOGO ILUSTRADO COMPLETO -->
+  <!-- PANTALLA LOGIN -->
   <div id="viewLogin" class="my-auto max-w-sm mx-auto w-full space-y-5">
     <div class="text-center space-y-3">
       <img src="./logo-banner.png" alt="Mimbí 電設" class="w-56 mx-auto rounded-2xl shadow-xl border border-white/10" />
       <div>
         <img src="./logo-header.png" alt="Mimbi" class="h-10 mx-auto object-contain" />
-        <p class="text-xs text-slate-400 mt-1">電気工事士 • Asistencia en Genba &amp; Gestión Fiscal</p>
+        <p class="text-xs text-slate-400 mt-1">電気工事士 • Asistencia en Genba & Gestión Fiscal</p>
       </div>
     </div>
     <div class="card p-6 space-y-4">
@@ -36,7 +36,7 @@
     </div>
   </div>
 
-  <!-- PANTALLA PRINCIPAL APP CON EL LOGO TIPOGRÁFICO ZUMEN EN CABECERA -->
+  <!-- PANTALLA PRINCIPAL APP -->
   <div id="viewApp" class="max-w-md mx-auto w-full space-y-4 hidden">
     <header class="flex items-center justify-between py-2 border-b border-white/5">
       <div class="flex items-center gap-3">
@@ -97,7 +97,7 @@
       </button>
     </div>
 
-    <!-- BLOQUE 2: EXCLUSIVO ADMIN (ESCÁNER DE RECIBOS IA + ACCESO AL PANEL COMPLETO) -->
+    <!-- BLOQUE 2: EXCLUSIVO ADMIN (ESCÁNER DE RECIBOS IA + PANEL COMPLETO) -->
     <div id="boxAdminOCR" class="card p-5 space-y-3.5 border-[#46f1cd]/40 hidden">
       <h3 class="font-extrabold text-sm uppercase tracking-wider text-amber-300">🧾 Escáner Rápido Recibos (青色申告)</h3>
       <div class="grid grid-cols-2 gap-2.5">
@@ -124,7 +124,6 @@
   </div>
 
   <script>
-    // 👇 1. PEGA AQUÍ TU URL /exec DE GOOGLE APPS SCRIPT Y LA MISMA CLAVE DE 10_api_movil.gs
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyA-kWeMw5GXS0fOMFnN-_O2S7QjAv6cq22DAPAotGEdG5jhyvOx2OFCXLFq4-mDroYCQ/exec";
     const API_KEY = "MIMBI_2026_CLAVE_PRIVADA";
 
@@ -146,12 +145,30 @@
     }
 
     async function llamarAPI(payload) {
-      const res = await fetch(GAS_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ ...payload, apiKey: API_KEY })
-      });
-      return await res.json();
+      const paquete = JSON.stringify({ ...payload, apiKey: API_KEY });
+      let res;
+
+      if (!payload.archivoBase64 && paquete.length < 1800) {
+        const urlGet = `${GAS_URL}?apiPayload=${encodeURIComponent(paquete)}&_t=${Date.now()}`;
+        res = await fetch(urlGet, { method: "GET", redirect: "follow", cache: "no-store" });
+      } else {
+        res = await fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: paquete
+        });
+      }
+
+      const txt = await res.text();
+      try {
+        return JSON.parse(txt);
+      } catch (errJson) {
+        if (txt.includes("<!DOCTYPE html>") || txt.includes("<html")) {
+          throw new Error("Falta conectar doGet(e) o publicar 'Nueva versión' en Apps Script.");
+        }
+        throw new Error("Respuesta inesperada: " + txt.slice(0, 80));
+      }
     }
 
     window.addEventListener("DOMContentLoaded", () => {
@@ -189,7 +206,7 @@
         mostrarPantallaApp();
         sincronizarDatos();
       } catch (e) {
-        msg.textContent = "Error de conexión con el servidor.";
+        msg.textContent = e.message || "Error de conexión con el servidor.";
         msg.classList.remove("hidden");
       } finally {
         btn.disabled = false;
@@ -260,7 +277,7 @@
         mostrarAviso(r.message, r.ok);
         if (r.ok) sincronizarDatos();
       } catch (e) {
-        mostrarAviso("Fallo de red al registrar asistencia.", false);
+        mostrarAviso(e.message || "Fallo de red al registrar asistencia.", false);
       } finally {
         btn.disabled = false;
         btn.textContent = "✅ Marcar Entrada con GPS";
@@ -289,7 +306,7 @@
         mostrarAviso(r.message, r.ok);
         if (r.ok) document.getElementById("inpHorasExtra").value = "";
       } catch (e) {
-        mostrarAviso("Error de conexión.", false);
+        mostrarAviso(e.message || "Error de conexión.", false);
       } finally {
         btn.disabled = false;
         btn.textContent = "⏰ Enviar Solo Horas Extra";
@@ -357,7 +374,7 @@
 
         mostrarAviso(`✅ Guardado: ${r.proveedor} • ¥${Number(r.monto).toLocaleString()} (${r.kamoku})`, true);
       } catch (e) {
-        mostrarAviso("Error al enviar la foto.", false);
+        mostrarAviso(e.message || "Error al enviar la foto.", false);
       } finally {
         btn.disabled = false;
         btn.textContent = "📸 Sacar Foto a Recibo y Archivar";
