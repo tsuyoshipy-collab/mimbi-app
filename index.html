@@ -11,13 +11,13 @@
   <style>
     body { background: #0e1320; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
     .card { background: #1a1f2d; border: 1px solid #303443; border-radius: 22px; }
-    input, select { background: #0e1320; border: 1px solid #303443; color: #fff; border-radius: 14px; padding: 13px; width: 100%; outline: none; font-size: 15px; }
-    input:focus, select:focus { border-color: #46f1cd; }
-    .btn-mint { background: #46f1cd; color: #002019; font-weight: 800; border-radius: 16px; padding: 15px; width: 100%; transition: 0.15s; }
+    input, select, textarea { background: #0e1320; border: 1px solid #303443; color: #fff; border-radius: 14px; padding: 12px 13px; width: 100%; outline: none; font-size: 14px; }
+    input:focus, select:focus, textarea:focus { border-color: #46f1cd; }
+    .btn-mint { background: #46f1cd; color: #002019; font-weight: 800; border-radius: 16px; padding: 14px; width: 100%; transition: 0.15s; }
     .btn-mint:active { transform: scale(0.98); }
   </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between p-4 pb-8">
+<body class="min-h-screen flex flex-col justify-between p-4 pb-10">
 
   <!-- PANTALLA LOGIN -->
   <div id="viewLogin" class="my-auto max-w-sm mx-auto w-full space-y-5">
@@ -46,8 +46,24 @@
           <p class="text-[11px] text-slate-300 font-bold mt-0.5"><span id="lblNombre">Hola</span> • <span class="text-[#46f1cd]" id="lblRol">FUNCIONARIO</span></p>
         </div>
       </div>
-      <button onclick="salir()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-rose-300 text-xs font-bold border border-slate-700">Salir</button>
+      <div class="flex items-center gap-1.5">
+        <button id="btnPermisoNotif" onclick="activarNotificaciones()" title="Activar notificaciones" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/40 hidden">🔔</button>
+        <button onclick="sincronizarDatos(true)" title="Actualizar" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700">🔄</button>
+        <button onclick="salir()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-rose-300 text-xs font-bold border border-slate-700">Salir</button>
+      </div>
     </header>
+
+    <!-- AVISO FLOTANTE DE OPERACIÓN -->
+    <div id="toastMsg" class="p-3.5 rounded-2xl text-xs font-bold text-center hidden"></div>
+
+    <!-- BANNER ROJO SI OLVIDÓ MARCAR ASISTENCIA HOY -->
+    <div id="bannerOlvidoAsistencia" class="p-4 rounded-2xl bg-rose-500/20 border border-rose-500/50 text-rose-200 space-y-1 hidden">
+      <p class="text-xs font-black uppercase tracking-wide text-rose-300">⚠️ Aún no marcaste tu asistencia de hoy</p>
+      <p class="text-[11px] text-rose-100/90">Selecciona tu Genba abajo y toca <b>Marcar Entrada con GPS</b> para registrar tu jornada.</p>
+    </div>
+
+    <!-- CONTENEDOR DE NOTIFICACIONES RECIBIDAS (EJ: SALARIO DEPOSITADO) -->
+    <div id="contenedorAvisos" class="space-y-2.5 hidden"></div>
 
     <!-- RESUMEN RÁPIDO DEL TRABAJADOR -->
     <div class="card p-4 grid grid-cols-3 gap-2 text-center">
@@ -65,10 +81,10 @@
       </div>
     </div>
 
-    <!-- BLOQUE 1: MARCAR ASISTENCIA CON GPS -->
+    <!-- BLOQUE 1: MARCAR ASISTENCIA Y HORAS EXTRA (SIN YASUMI PROPIO) -->
     <div class="card p-5 space-y-3.5">
       <div class="flex justify-between items-center">
-        <h3 class="font-extrabold text-sm uppercase tracking-wider text-[#46f1cd]">📍 Marcar Asistencia Hoy</h3>
+        <h3 class="font-extrabold text-sm uppercase tracking-wider text-[#46f1cd]">📍 Mi Asistencia & Extras</h3>
         <span id="lblFechaHoy" class="text-xs text-slate-400 font-bold"></span>
       </div>
       <div>
@@ -93,34 +109,87 @@
         ✅ Marcar Entrada con GPS
       </button>
       <button id="btnMarcarExtra" onclick="enviarHorasExtra()" class="w-full py-3 rounded-2xl bg-indigo-600/30 border border-indigo-500/50 text-indigo-200 font-bold text-xs uppercase tracking-wider">
-        ⏰ Enviar Solo Horas Extra
+        ⏰ Enviar Solicitud de Horas Extra
       </button>
     </div>
 
-    <!-- BLOQUE 2: EXCLUSIVO ADMIN (ESCÁNER DE RECIBOS IA + PANEL COMPLETO) -->
-    <div id="boxAdminOCR" class="card p-5 space-y-3.5 border-[#46f1cd]/40 hidden">
-      <h3 class="font-extrabold text-sm uppercase tracking-wider text-amber-300">🧾 Escáner Rápido Recibos (青色申告)</h3>
-      <div class="grid grid-cols-2 gap-2.5">
-        <select id="selMetodoPago" class="text-xs">
-          <option value="Efectivo">💴 Efectivo</option>
-          <option value="Tarjeta Empresa">💳 Tarjeta</option>
-          <option value="PayPay / IC">📲 PayPay / IC</option>
-          <option value="ETC">🛣️ ETC</option>
-        </select>
-        <input type="text" id="inpMotivoRecibo" placeholder="Motivo (ej: Bebidas obra)" class="text-xs" />
+    <!-- BLOQUE 2: EXCLUSIVO SUPERVISOR Y ADMIN (APROBAR EXTRAS + MARCAR YASUMI A LOS DEMÁS) -->
+    <div id="boxGestor" class="card p-5 space-y-4 border-indigo-400/40 hidden">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-sm uppercase tracking-wider text-indigo-300">🛡️ Panel Supervisor / Admin</h3>
+        <span id="badgePendientes" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-400 text-slate-950">0</span>
       </div>
 
-      <input type="file" id="camRecibo" accept="image/*" capture="environment" class="hidden" onchange="procesarReciboCamara(this)" />
-      <button id="btnCamaraOCR" onclick="document.getElementById('camRecibo').click()" class="w-full py-4 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg">
-        📸 Sacar Foto a Recibo y Archivar
-      </button>
+      <!-- A) SOLICITUDES PENDIENTES DE HORAS EXTRA / TURNO NOCHE -->
+      <div class="space-y-2">
+        <p class="text-[11px] font-bold uppercase text-slate-400">⏳ Peticiones de Horas Extra / Noche</p>
+        <div id="listaPendientes" class="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
+          <p class="text-xs text-slate-500 italic">No hay peticiones pendientes.</p>
+        </div>
+      </div>
 
-      <a id="lnkPanelAdmin" href="#" target="_blank" class="block text-center py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700">
-        💻 Abrir Panel Ejecutivo Completo
-      </a>
+      <!-- B) MARCAR YASUMI AL PERSONAL -->
+      <div class="pt-3 border-t border-white/10 space-y-2.5">
+        <p class="text-[11px] font-bold uppercase text-sky-300">🏖️ Marcar Yasumi a Trabajador</p>
+        <select id="selTrabajadorYasumi" class="text-xs"></select>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="date" id="inpFechaAdminYasumi" class="text-xs" />
+          <input type="text" id="inpMotivoAdminYasumi" placeholder="Motivo / Nota" class="text-xs" />
+        </div>
+        <button id="btnAdminYasumi" onclick="enviarYasumiEquipo()" class="w-full py-3 rounded-2xl bg-sky-500/30 border border-sky-400/50 text-sky-200 font-extrabold text-xs uppercase tracking-wider">
+          🏖️ Registrar Yasumi del Trabajador
+        </button>
+      </div>
     </div>
 
-    <div id="toastMsg" class="p-3.5 rounded-2xl text-xs font-bold text-center hidden"></div>
+    <!-- BLOQUE 3: EXCLUSIVO ADMIN (AVISO SALARIO DEPOSITADO + ESCÁNER RECIBOS IA) -->
+    <div id="boxAdminExclusivo" class="space-y-4 hidden">
+
+      <!-- ENVIAR NOTIFICACIÓN DE SALARIO DEPOSITADO -->
+      <div class="card p-5 space-y-3 border-emerald-400/40">
+        <h3 class="font-extrabold text-sm uppercase tracking-wider text-emerald-300">💸 Avisar Salario Depositado</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="selDestinatarioAviso" class="text-xs">
+            <option value="TODOS">👥 Todo el equipo</option>
+          </select>
+          <select id="selTipoAviso" class="text-xs">
+            <option value="SALARIO">💸 Salario depositado</option>
+            <option value="AVISO">📢 Comunicado general</option>
+          </select>
+        </div>
+        <input type="text" id="inpMensajeAviso" value="Tu salario ya fue depositado en tu cuenta. ¡Muchas gracias por tu trabajo!" class="text-xs" />
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="chkAvisoDiscord" class="w-4 h-4 accent-[#46f1cd]" checked />
+          <span>Publicar copia también en Discord</span>
+        </label>
+        <button id="btnEnviarSalario" onclick="dispararAvisoSalario()" class="w-full py-3 rounded-2xl bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg">
+          📲 Enviar Notificación a los Teléfonos
+        </button>
+      </div>
+
+      <!-- ESCÁNER DE RECIBOS IA -->
+      <div class="card p-5 space-y-3.5 border-[#46f1cd]/40">
+        <h3 class="font-extrabold text-sm uppercase tracking-wider text-amber-300">🧾 Escáner Rápido Recibos (青色申告)</h3>
+        <div class="grid grid-cols-2 gap-2.5">
+          <select id="selMetodoPago" class="text-xs">
+            <option value="Efectivo">💴 Efectivo</option>
+            <option value="Tarjeta Empresa">💳 Tarjeta</option>
+            <option value="PayPay / IC">📲 PayPay / IC</option>
+            <option value="ETC">🛣️ ETC</option>
+          </select>
+          <input type="text" id="inpMotivoRecibo" placeholder="Motivo (ej: Bebidas obra)" class="text-xs" />
+        </div>
+
+        <input type="file" id="camRecibo" accept="image/*" capture="environment" class="hidden" onchange="procesarReciboCamara(this)" />
+        <button id="btnCamaraOCR" onclick="document.getElementById('camRecibo').click()" class="w-full py-4 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg">
+          📸 Sacar Foto a Recibo y Archivar
+        </button>
+
+        <a id="lnkPanelAdmin" href="#" target="_blank" class="block text-center py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700">
+          💻 Abrir Panel Ejecutivo Completo
+        </a>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -128,13 +197,134 @@
     const API_KEY = "MIMBI_2026_CLAVE_PRIVADA";
 
     let sesion = null;
+    let swReg = null;
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker.register("./sw.js").then(r => { swReg = r; }).catch(() => {});
+    }
+
+    function ahoraJSTPartes() {
+      const ahora = new Date();
+      const fecha = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(ahora);
+      const horaTxt = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hour12: false }).format(ahora);
+      const diaSem = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", weekday: "short" }).format(ahora);
+      const [hh, mm] = horaTxt.split(":").map(Number);
+      return { fecha, hh, mm, esDomingo: diaSem === "Sun" };
     }
 
     function fechaHoyJST() {
-      return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
+      return ahoraJSTPartes().fecha;
+    }
+
+    function esGestor(rol) {
+      const r = String(rol || "").toUpperCase();
+      return r === "ADMIN" || r === "SUPERVISOR";
+    }
+
+    function revisarBotonPermisoNotif() {
+      const btn = document.getElementById("btnPermisoNotif");
+      if (!("Notification" in window)) return;
+      if (Notification.permission !== "granted") {
+        btn.classList.remove("hidden");
+      } else {
+        btn.classList.add("hidden");
+      }
+    }
+
+    async function activarNotificaciones() {
+      if (!("Notification" in window)) return;
+      const perm = await Notification.requestPermission();
+      revisarBotonPermisoNotif();
+      if (perm === "granted") {
+        mostrarAviso("🔔 Notificaciones activadas en este teléfono.", true);
+        lanzarNotificacionSistema("Mimbí 電設 Pro", "Recibirás avisos de salario y recordatorios de asistencia.", "mimbi-bienvenida");
+      }
+    }
+
+    function lanzarNotificacionSistema(titulo, cuerpo, tagUnico) {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      const opciones = {
+        body: cuerpo,
+        icon: "./icon-192.png",
+        badge: "./icon-192.png",
+        tag: tagUnico,
+        vibrate: [200, 100, 200]
+      };
+      if (swReg && swReg.showNotification) {
+        swReg.showNotification(titulo, opciones).catch(() => {});
+      } else {
+        try { new Notification(titulo, opciones); } catch (e) {}
+      }
+    }
+
+    function evaluarRecordatorioAsistencia(estadoHoy) {
+      const banner = document.getElementById("bannerOlvidoAsistencia");
+      if (!estadoHoy || estadoHoy.marcoAsistencia || estadoHoy.tieneYasumi) {
+        banner.classList.add("hidden");
+        return;
+      }
+
+      const jst = ahoraJSTPartes();
+      const minutosDia = jst.hh * 60 + jst.mm;
+      // Lunes a Sábado después de las 08:30 AM hora de Japón
+      if (!jst.esDomingo && minutosDia >= (8 * 60 + 30)) {
+        banner.classList.remove("hidden");
+        const claveRecordatorio = "mimbi_notif_olvido_" + jst.fecha + "_" + sesion.usuario;
+        if (!localStorage.getItem(claveRecordatorio)) {
+          localStorage.setItem(claveRecordatorio, "1");
+          lanzarNotificacionSistema(
+            "⏰ ¿Olvidaste marcar asistencia?",
+            "Aún no figura tu entrada de hoy en Mimbí Pro. Toca para registrar con GPS.",
+            claveRecordatorio
+          );
+        }
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    function renderizarAvisosRecibidos(avisos) {
+      const cont = document.getElementById("contenedorAvisos");
+      if (!avisos || !avisos.length) {
+        cont.classList.add("hidden");
+        cont.innerHTML = "";
+        return;
+      }
+
+      cont.classList.remove("hidden");
+      cont.innerHTML = avisos.map(a => {
+        // Disparar notificación en la barra de Android una sola vez por ID de aviso
+        const keyNotif = "mimbi_aviso_push_" + a.id;
+        if (!localStorage.getItem(keyNotif)) {
+          localStorage.setItem(keyNotif, "1");
+          lanzarNotificacionSistema(a.titulo, a.mensaje, keyNotif);
+        }
+
+        const estilo = a.tipo === "SALARIO"
+          ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-100"
+          : "bg-amber-500/20 border-amber-400/60 text-amber-100";
+
+        return `
+          <div class="p-4 rounded-2xl border ${estilo} space-y-2 shadow-lg">
+            <div class="flex justify-between items-start gap-2">
+              <p class="text-sm font-black">${a.titulo}</p>
+              <span class="text-[10px] opacity-75">${a.fechaHora}</span>
+            </div>
+            <p class="text-xs leading-relaxed">${a.mensaje}</p>
+            <button onclick="confirmarLecturaAviso('${a.id}', this)" class="w-full py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold uppercase tracking-wider">
+              ✅ Entendido
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function confirmarLecturaAviso(idAviso, btnEl) {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Confirmando..."; }
+      try {
+        await llamarAPI({ action: "marcarAvisoLeido", usuario: sesion.usuario, idAviso: idAviso });
+        sincronizarDatos();
+      } catch (e) {}
     }
 
     function mostrarAviso(texto, ok = true) {
@@ -142,6 +332,7 @@
       el.textContent = texto;
       el.className = `p-3.5 rounded-2xl text-xs font-bold text-center ${ok ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" : "bg-rose-500/20 text-rose-300 border border-rose-500/40"}`;
       el.classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     async function llamarAPI(payload) {
@@ -165,21 +356,30 @@
         return JSON.parse(txt);
       } catch (errJson) {
         if (txt.includes("<!DOCTYPE html>") || txt.includes("<html")) {
-          throw new Error("Apps Script devolvió HTML en lugar de JSON. Revisa que 01_router.gs esté guardado y publicado.");
+          throw new Error("Revisa haber publicado 'Nueva versión' en Google Apps Script.");
         }
         throw new Error("Respuesta inesperada: " + txt.slice(0, 80));
       }
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      document.getElementById("lblFechaHoy").textContent = fechaHoyJST();
+      const hoy = fechaHoyJST();
+      document.getElementById("lblFechaHoy").textContent = hoy;
+      document.getElementById("inpFechaAdminYasumi").value = hoy;
       document.getElementById("lnkPanelAdmin").href = GAS_URL + "?page=login";
+
       const guardado = localStorage.getItem("mimbi_android_user");
       if (guardado) {
         sesion = JSON.parse(guardado);
         mostrarPantallaApp();
         sincronizarDatos();
       }
+
+      // Chequeo automático cada 3 minutos y cada vez que vuelve a abrir la pantalla del celular
+      setInterval(() => { if (sesion) sincronizarDatos(false); }, 180000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && sesion) sincronizarDatos(false);
+      });
     });
 
     async function iniciarSesion() {
@@ -202,8 +402,19 @@
         }
         sesion = r.user;
         localStorage.setItem("mimbi_android_user", JSON.stringify(sesion));
-        poblarGenbas(r.genbas || []);
         mostrarPantallaApp();
+        poblarGenbas(r.genbas || []);
+        evaluarRecordatorioAsistencia(r.estadoHoy);
+        renderizarAvisosRecibidos(r.avisos || []);
+
+        if (esGestor(sesion.rol)) {
+          poblarTrabajadores(r.trabajadores || []);
+          renderizarPendientes(r.pendientes || []);
+        }
+        // Solicitar permiso de notificaciones al entrar por primera vez
+        if ("Notification" in window && Notification.permission === "default") {
+          activarNotificaciones();
+        }
         sincronizarDatos();
       } catch (e) {
         msg.textContent = e.message || "Error de conexión con el servidor.";
@@ -219,29 +430,197 @@
       document.getElementById("viewApp").classList.remove("hidden");
       document.getElementById("lblNombre").textContent = sesion.nombre;
       document.getElementById("lblRol").textContent = sesion.rol;
+      revisarBotonPermisoNotif();
+
+      if (esGestor(sesion.rol)) {
+        document.getElementById("boxGestor").classList.remove("hidden");
+      } else {
+        document.getElementById("boxGestor").classList.add("hidden");
+      }
+
       if (sesion.rol === "ADMIN") {
-        document.getElementById("boxAdminOCR").classList.remove("hidden");
+        document.getElementById("boxAdminExclusivo").classList.remove("hidden");
+      } else {
+        document.getElementById("boxAdminExclusivo").classList.add("hidden");
       }
     }
 
     function poblarGenbas(lista) {
       const sel = document.getElementById("selGenba");
       if (!lista.length) return;
+      const actual = sel.value;
       sel.innerHTML = lista.map(g => `<option value="${g.codigo}">${g.nombre}</option>`).join("");
+      if (actual && lista.some(g => String(g.codigo) === String(actual))) sel.value = actual;
     }
 
-    async function sincronizarDatos() {
+    function poblarTrabajadores(lista) {
+      if (!lista || !lista.length) return;
+      // Para asignar Yasumi (excluye al propio usuario si prefiere ver primero a los demás, pero lista a todo el personal)
+      const otrosPrimero = [...lista].sort((a, b) => {
+        if (a.usuario === sesion.usuario) return 1;
+        if (b.usuario === sesion.usuario) return -1;
+        return a.nombre.localeCompare(b.nombre);
+      });
+
+      const selY = document.getElementById("selTrabajadorYasumi");
+      const valPrevY = selY.value;
+      selY.innerHTML = otrosPrimero.map(t => `<option value="${t.usuario}">${t.nombre} (${t.rol})</option>`).join("");
+      if (valPrevY && otrosPrimero.some(t => t.usuario === valPrevY)) selY.value = valPrevY;
+
+      // Selector destinatarios para notificación de Salario (Admin)
+      const selDest = document.getElementById("selDestinatarioAviso");
+      if (selDest) {
+        const prevD = selDest.value || "TODOS";
+        selDest.innerHTML = `<option value="TODOS">👥 Todo el equipo</option>` +
+          otrosPrimero.map(t => `<option value="${t.usuario}">👤 ${t.nombre}</option>`).join("");
+        selDest.value = prevD;
+      }
+    }
+
+    function renderizarPendientes(lista) {
+      const cont = document.getElementById("listaPendientes");
+      const badge = document.getElementById("badgePendientes");
+      badge.textContent = lista.length;
+
+      if (!lista.length) {
+        cont.innerHTML = `<p class="text-xs text-slate-500 italic py-2">No hay peticiones pendientes por aprobar.</p>`;
+        return;
+      }
+
+      cont.innerHTML = lista.map(item => {
+        const etiqueta = item.tipo === "EXTRA"
+          ? `⏰ <span class="text-amber-300 font-black">${item.horas}h Extra</span>`
+          : `🌙 <span class="text-indigo-300 font-black">Turno ${item.turno || item.tipo}</span>`;
+
+        return `
+          <div class="p-3 rounded-2xl bg-[#0e1320] border border-slate-700/80 space-y-2">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <p class="text-xs font-extrabold text-white">${item.nombre}</p>
+                <p class="text-[11px] text-slate-400">${item.fecha} • ${item.genba}</p>
+              </div>
+              <div class="text-xs text-right">${etiqueta}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="decidirSolicitud('${item.id}', 'APROBADO', this)" class="py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-xs font-extrabold uppercase">
+                ✅ Aprobar
+              </button>
+              <button onclick="decidirSolicitud('${item.id}', 'RECHAZADO', this)" class="py-2 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-300 text-xs font-extrabold uppercase">
+                ❌ Rechazar
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function sincronizarDatos(mostrarFeedback = false) {
       try {
         const r = await llamarAPI({ action: "sincronizarInicio", usuario: sesion.usuario });
         if (r.ok) {
+          if (r.rolActual && r.rolActual !== sesion.rol) {
+            sesion.rol = r.rolActual;
+            localStorage.setItem("mimbi_android_user", JSON.stringify(sesion));
+            mostrarPantallaApp();
+          }
           if (r.genbas) poblarGenbas(r.genbas);
           if (r.resumen) {
             document.getElementById("kpiDias").textContent = r.resumen.dias;
             document.getElementById("kpiExtras").textContent = r.resumen.extras + "h";
             document.getElementById("kpiSalario").textContent = "¥" + Number(r.resumen.salarioEstimado || 0).toLocaleString();
           }
+          evaluarRecordatorioAsistencia(r.estadoHoy);
+          renderizarAvisosRecibidos(r.avisos || []);
+
+          if (esGestor(sesion.rol)) {
+            if (r.trabajadores) poblarTrabajadores(r.trabajadores);
+            if (r.pendientes) renderizarPendientes(r.pendientes);
+          }
+          if (mostrarFeedback) mostrarAviso("Datos actualizados.", true);
         }
-      } catch (e) {}
+      } catch (e) {
+        if (mostrarFeedback) mostrarAviso("No se pudo actualizar.", false);
+      }
+    }
+
+    async function decidirSolicitud(idRegistro, decision, btnEl) {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Procesando..."; }
+      try {
+        const r = await llamarAPI({
+          action: "resolverPendiente",
+          idRegistro: idRegistro,
+          decision: decision,
+          ejecutorUsuario: sesion.usuario,
+          ejecutorNombre: sesion.nombre
+        });
+        mostrarAviso(r.message, r.ok);
+        if (r.ok && r.pendientes) {
+          renderizarPendientes(r.pendientes);
+          sincronizarDatos();
+        }
+      } catch (e) {
+        mostrarAviso(e.message || "Error al procesar la solicitud.", false);
+      }
+    }
+
+    async function enviarYasumiEquipo() {
+      const btn = document.getElementById("btnAdminYasumi");
+      const sel = document.getElementById("selTrabajadorYasumi");
+      const fecha = document.getElementById("inpFechaAdminYasumi").value;
+      const motivo = document.getElementById("inpMotivoAdminYasumi").value;
+
+      if (!sel.value || !fecha) return mostrarAviso("Selecciona el trabajador y la fecha.", false);
+
+      btn.disabled = true;
+      btn.textContent = "Guardando Yasumi...";
+      try {
+        const r = await llamarAPI({
+          action: "marcarYasumi",
+          ejecutorUsuario: sesion.usuario,
+          ejecutorNombre: sesion.nombre,
+          targetUsuario: sel.value,
+          targetNombre: sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : sel.value,
+          fecha: fecha,
+          motivo: motivo || "Yasumi asignado por " + sesion.nombre
+        });
+        mostrarAviso(r.message, r.ok);
+        if (r.ok) {
+          document.getElementById("inpMotivoAdminYasumi").value = "";
+          sincronizarDatos();
+        }
+      } catch (e) {
+        mostrarAviso(e.message || "Error al asignar Yasumi.", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🏖️ Registrar Yasumi del Trabajador";
+      }
+    }
+
+    async function dispararAvisoSalario() {
+      const btn = document.getElementById("btnEnviarSalario");
+      const msg = document.getElementById("inpMensajeAviso").value.trim();
+      if (!msg) return mostrarAviso("Escribe un mensaje para la notificación.", false);
+
+      btn.disabled = true;
+      btn.textContent = "Enviando a los teléfonos...";
+      try {
+        const r = await llamarAPI({
+          action: "enviarAvisoSalario",
+          ejecutorUsuario: sesion.usuario,
+          ejecutorNombre: sesion.nombre,
+          destinatario: document.getElementById("selDestinatarioAviso").value,
+          tipo: document.getElementById("selTipoAviso").value,
+          mensaje: msg,
+          avisarDiscord: document.getElementById("chkAvisoDiscord").checked
+        });
+        mostrarAviso(r.message, r.ok);
+        if (r.ok) sincronizarDatos();
+      } catch (e) {
+        mostrarAviso(e.message || "Error al enviar notificación.", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "📲 Enviar Notificación a los Teléfonos";
+      }
     }
 
     function obtenerGPS() {
@@ -304,12 +683,15 @@
           horasExtra: horas
         });
         mostrarAviso(r.message, r.ok);
-        if (r.ok) document.getElementById("inpHorasExtra").value = "";
+        if (r.ok) {
+          document.getElementById("inpHorasExtra").value = "";
+          sincronizarDatos();
+        }
       } catch (e) {
         mostrarAviso(e.message || "Error de conexión.", false);
       } finally {
         btn.disabled = false;
-        btn.textContent = "⏰ Enviar Solo Horas Extra";
+        btn.textContent = "⏰ Enviar Solicitud de Horas Extra";
       }
     }
 
