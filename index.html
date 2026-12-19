@@ -124,7 +124,7 @@
   </div>
 
   <script>
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbyA-kWeMw5GXS0fOMFnN-_O2S7QjAv6cq22DAPAotGEdG5jhyvOx2OFCXLFq4-mDroYCQ/exec";
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbwCpq598-eKAvf7paLX7rduBuqrQ5ihI6eGk2-GNHTwqecRTiAP-0DODkDeK389T9Y21Q/exec";
     const API_KEY = "MIMBI_2026_CLAVE_PRIVADA";
 
     let sesion = null;
@@ -165,7 +165,7 @@
         return JSON.parse(txt);
       } catch (errJson) {
         if (txt.includes("<!DOCTYPE html>") || txt.includes("<html")) {
-          throw new Error("Falta conectar doGet(e) o publicar 'Nueva versión' en Apps Script.");
+          throw new Error("Apps Script devolvió HTML en lugar de JSON. Revisa que 01_router.gs esté guardado y publicado.");
         }
         throw new Error("Respuesta inesperada: " + txt.slice(0, 80));
       }
