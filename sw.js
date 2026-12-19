@@ -1,17 +1,19 @@
-const CACHE_NAME = "mimbi-android-v7";
+const CACHE_NAME = "mimbi-android-v9";
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./logo-banner.png",
-  "./logo-header.png"
+  "./manifest.json"
 ];
 
 self.addEventListener("install", e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));
+  e.waitUntil(
+    caches.open(CACHE_NAME).then(async cache => {
+      for (const url of ASSETS) {
+        try { await cache.add(url); } catch (err) {}
+      }
+    })
+  );
 });
 
 self.addEventListener("activate", e => {
