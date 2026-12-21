@@ -1,4 +1,4 @@
-const CACHE_NAME = "mimbi-android-v11";
+const CACHE_NAME = "mimbi-android-v12";
 const ASSETS = [
   "./",
   "./index.html",
