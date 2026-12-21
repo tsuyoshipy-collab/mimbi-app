@@ -24,6 +24,11 @@
     .acc-chevron { transition: transform 0.2s ease; display: inline-block; font-size: 12px; color: #94a3b8; }
     .acc-open .acc-chevron { transform: rotate(180deg); }
     .lang-pill { background: #1a1f2d; border: 1px solid #303443; color: #cbd5e1; border-radius: 10px; padding: 4px 7px; font-size: 11px; font-weight: 700; width: auto; }
+    @keyframes popCheck {
+      0% { transform: scale(0.88); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .anim-check { animation: popCheck 0.22s ease-out; }
   </style>
 
   <!-- OneSignal Web Push v16 -->
@@ -97,7 +102,7 @@
       </div>
     </header>
 
-    <!-- BANNER INSTALAR EN IOS (SOLO SI NO ESTÁ EN PANTALLA DE INICIO) -->
+    <!-- BANNER INSTALAR EN IOS -->
     <div id="bannerInstalarIOS" class="p-3.5 rounded-2xl bg-sky-500/20 border border-sky-400/50 text-sky-100 text-xs space-y-1 hidden">
       <p data-i18n="ios_titulo" class="font-black text-sky-300">📲 iPhone: Activa los avisos con pantalla bloqueada</p>
       <p data-i18n="ios_sub" class="text-[11px] leading-relaxed">Toca Compartir (⬆️) en Safari y elige "Añadir a pantalla de inicio". Luego abre Mimbí Pro desde el ícono y toca 🔔.</p>
@@ -125,6 +130,27 @@
       <div>
         <p data-i18n="kpi_acumulado" class="text-[10px] text-slate-400 uppercase font-bold">Acumulado</p>
         <p id="kpiSalario" class="text-base font-black text-white mt-0.5">-</p>
+      </div>
+    </div>
+
+    <!-- MONITOR EN VIVO: PERSONAL Y GENBAS DE HOY (SOLO ADMIN / SUPERVISOR) -->
+    <div id="boxCuadrillaHoy" class="card border-emerald-400/40 acc-open hidden">
+      <button type="button" class="acc-header" onclick="toggleAcordeon('boxCuadrillaHoy')">
+        <span data-i18n="acc_cuadrilla_hoy" class="font-extrabold text-sm uppercase tracking-wider text-emerald-300">👷 Personal en Obra Hoy</span>
+        <div class="flex items-center gap-2">
+          <span id="badgeTrabajandoHoy" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-400 text-slate-950">0</span>
+          <span class="acc-chevron">▼</span>
+        </div>
+      </button>
+
+      <div class="acc-body space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <p id="lblResumenCuadrillaHoy" class="text-[11px] text-slate-400 font-semibold">-</p>
+          <button type="button" id="btnRefrescarCuadrilla" onclick="refrescarCuadrillaHoy()" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-emerald-300 border border-slate-700 shrink-0">
+            🔄
+          </button>
+        </div>
+        <div id="listaCuadrillaGenbasHoy" class="space-y-2"></div>
       </div>
     </div>
 
@@ -200,7 +226,7 @@
       </div>
     </div>
 
-    <!-- ACORDEÓN 4: ESCÁNER RECIBOS CON AUTO-RECORTE AL RAS -->
+    <!-- ACORDEÓN 4: ESCÁNER RECIBOS CON AUTO-RECORTE AL RAS + AUTO-GENBA POR FECHA -->
     <div id="boxGestorOCR" class="card border-[#46f1cd]/40 hidden">
       <button type="button" class="acc-header" onclick="toggleAcordeon('boxGestorOCR')">
         <span id="lblTituloOCR" class="font-extrabold text-sm uppercase tracking-wider text-amber-300">🧾 Escáner Recibos (青色申告)</span>
@@ -208,6 +234,11 @@
       </button>
 
       <div class="acc-body space-y-3.5 hidden">
+        <div>
+          <label data-i18n="lbl_genba_recibo" class="text-[11px] text-slate-400 font-bold uppercase">Genba del Recibo (現場)</label>
+          <select id="selGenbaRecibo" class="text-xs mt-1"></select>
+        </div>
+
         <div>
           <label data-i18n="lbl_tipo_gasto" class="text-[11px] text-slate-400 font-bold uppercase">Tipo de Gasto</label>
           <select id="selCategoriaRecibo" class="text-xs mt-1"></select>
@@ -227,6 +258,18 @@
         <button id="btnCamaraOCR" onclick="document.getElementById('camRecibo').click()" data-i18n="btn_foto_recibo" class="w-full py-4 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg">
           📸 Sacar Foto a Recibo y Archivar
         </button>
+
+        <!-- TARJETA DE CHECK VISUAL AL TERMINAR DE CARGAR TODO EL RECIBO -->
+        <div id="boxCheckReciboOk" class="hidden anim-check rounded-2xl bg-emerald-950/80 border-2 border-emerald-400 p-3.5 text-xs space-y-2 shadow-xl">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 font-black text-emerald-300 text-sm">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-400 text-slate-950 font-black text-sm shrink-0">✓</span>
+              <span data-i18n="check_recibo_tit">¡RECIBO GUARDADO CON ÉXITO!</span>
+            </div>
+            <button type="button" onclick="document.getElementById('boxCheckReciboOk').classList.add('hidden')" class="text-slate-400 hover:text-white text-sm font-black px-1.5">✕</button>
+          </div>
+          <div id="detalleCheckReciboOk" class="text-slate-200 space-y-1 pl-8 text-[12px] leading-snug"></div>
+        </div>
 
         <a id="lnkPanelAdmin" href="#" target="_blank" data-i18n="btn_panel_web" class="block text-center py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 hidden">
           💻 Abrir Panel Ejecutivo Completo
@@ -281,6 +324,13 @@
         kpi_dias: "Días Mes",
         kpi_extras: "Extras",
         kpi_acumulado: "Acumulado",
+        acc_cuadrilla_hoy: "👷 Personal en Obra Hoy",
+        cuad_trabajando: "trabajando",
+        cuad_sin_marcar: "sin marcar",
+        cuad_nadie_aun: "Nadie ha marcado entrada en Genba todavía hoy.",
+        cuad_yasumi_hoy: "Yasumi hoy:",
+        cuad_falta_marcar: "Falta marcar:",
+        cuad_pers: "pers.",
         acc_asistencia: "📍 Mi Asistencia & Extras",
         lbl_genba: "Genba (現場)",
         lbl_turno: "Turno",
@@ -300,6 +350,9 @@
         btn_guardar_yasumi: "🏖️ Registrar Yasumi del Trabajador",
         ocr_admin: "🧾 Escáner Recibos (青色申告)",
         ocr_sup: "⛽🅿️ Recibos Gasolina / Parking",
+        lbl_genba_recibo: "Genba del Recibo (現場)",
+        opt_genba_auto_fecha: "🔄 Auto (según fecha impresa en recibo)",
+        opt_genba_general: "🏢 General / Oficina (Sin Genba)",
         lbl_tipo_gasto: "Tipo de Gasto",
         cat_auto: "🤖 Detección automática IA (Todos)",
         cat_parking: "🅿️ Estacionamiento / Coin Parking",
@@ -313,6 +366,10 @@
         btn_foto_recibo: "📸 Sacar Foto a Recibo y Archivar",
         ia_leyendo: "🤖 Leyendo y recortando bordes con IA...",
         ia_archivando: "✂️ Archivando recibo recortado...",
+        check_recibo_tit: "¡RECIBO GUARDADO CON ÉXITO!",
+        check_fecha: "Fecha ticket:",
+        check_genba: "Genba:",
+        check_ver_drive: "📂 Ver foto recortada en Google Drive",
         btn_panel_web: "💻 Abrir Panel Ejecutivo Completo",
         acc_salario: "💸 Avisar Salario Depositado",
         todo_equipo: "👥 Todo el equipo",
@@ -341,6 +398,13 @@
         kpi_dias: "Dias Mês",
         kpi_extras: "Extras",
         kpi_acumulado: "Acumulado",
+        acc_cuadrilla_hoy: "👷 Equipe em Obra Hoje",
+        cuad_trabajando: "trabalhando",
+        cuad_sin_marcar: "sem marcar",
+        cuad_nadie_aun: "Ninguém marcou entrada no Genba hoje ainda.",
+        cuad_yasumi_hoy: "Yasumi hoje:",
+        cuad_falta_marcar: "Falta marcar:",
+        cuad_pers: "pess.",
         acc_asistencia: "📍 Minha Presença & Extras",
         lbl_genba: "Genba (現場)",
         lbl_turno: "Turno",
@@ -360,6 +424,9 @@
         btn_guardar_yasumi: "🏖️ Registrar Yasumi do Trabalhador",
         ocr_admin: "🧾 Scanner de Recibos (青色申告)",
         ocr_sup: "⛽🅿️ Recibos Gasolina / Parking",
+        lbl_genba_recibo: "Genba do Recibo (現場)",
+        opt_genba_auto_fecha: "🔄 Auto (pela data impressa no recibo)",
+        opt_genba_general: "🏢 Geral / Escritório (Sem Genba)",
         lbl_tipo_gasto: "Tipo de Despesa",
         cat_auto: "🤖 Detecção automática IA (Todos)",
         cat_parking: "🅿️ Estacionamento / Coin Parking",
@@ -373,6 +440,10 @@
         btn_foto_recibo: "📸 Tirar Foto do Recibo e Arquivar",
         ia_leyendo: "🤖 Lendo e recortando bordas com IA...",
         ia_archivando: "✂️ Arquivando recibo recortado...",
+        check_recibo_tit: "RECIBO SALVO COM SUCESSO!",
+        check_fecha: "Data recibo:",
+        check_genba: "Genba:",
+        check_ver_drive: "📂 Ver foto recortada no Google Drive",
         btn_panel_web: "💻 Abrir Painel Executivo Completo",
         acc_salario: "💸 Avisar Salário Depositado",
         todo_equipo: "👥 Toda a equipe",
@@ -401,6 +472,13 @@
         kpi_dias: "今月出勤",
         kpi_extras: "残業時間",
         kpi_acumulado: "今月見込額",
+        acc_cuadrilla_hoy: "👷 本日の現場稼働メンバー",
+        cuad_trabajando: "名稼働中",
+        cuad_sin_marcar: "未打刻",
+        cuad_nadie_aun: "本日の現場出勤打刻はまだありません。",
+        cuad_yasumi_hoy: "本日の休み:",
+        cuad_falta_marcar: "未打刻:",
+        cuad_pers: "名",
         acc_asistencia: "📍 出勤打刻・残業申請",
         lbl_genba: "現場 (Genba)",
         lbl_turno: "勤務区分",
@@ -420,6 +498,9 @@
         btn_guardar_yasumi: "🏖️ 休日(Yasumi)を登録する",
         ocr_admin: "🧾 領収書スキャナー (青色申告)",
         ocr_sup: "⛽🅿️ ガソリン・駐車場領収書",
+        lbl_genba_recibo: "領収書の現場 (Genba)",
+        opt_genba_auto_fecha: "🔄 自動判定 (領収書の日付の現場)",
+        opt_genba_general: "🏢 共通・事務所 (現場なし)",
         lbl_tipo_gasto: "経費カテゴリー",
         cat_auto: "🤖 AI自動判定 (すべて)",
         cat_parking: "🅿️ コインパーキング・駐車場",
@@ -433,6 +514,10 @@
         btn_foto_recibo: "📸 領収書を撮影して保存",
         ia_leyendo: "🤖 AIが領収書を読み取り＆自動トリミング中...",
         ia_archivando: "✂️ トリミング済み領収書を保存中...",
+        check_recibo_tit: "領収書の保存が完了しました！",
+        check_fecha: "領収書日付:",
+        check_genba: "現場:",
+        check_ver_drive: "📂 Driveで保存済み画像を確認",
         btn_panel_web: "💻 管理者フルパネルを開く",
         acc_salario: "💸 給与振込完了の通知",
         todo_equipo: "👥 全スタッフ",
@@ -461,9 +546,11 @@
     let idiomaActual = detectarIdiomaInicial();
     let sesion = null;
     let swReg = null;
+    let cacheGenbas = [];
     let cacheTrabajadores = [];
     let cachePendientes = [];
     let cacheAvisos = [];
+    let cacheCuadrillaHoy = null;
 
     function t(clave) {
       return (I18N[idiomaActual] && I18N[idiomaActual][clave]) || I18N.es[clave] || clave;
@@ -490,10 +577,13 @@
         inpSal.value = t("msg_salario_default");
       }
 
+      if (cacheGenbas.length) poblarGenbas(cacheGenbas);
+
       if (sesion && esGestor(sesion.rol)) {
         configurarPermisosEscaneo(sesion.rol);
         poblarTrabajadores(cacheTrabajadores);
         renderizarPendientes(cachePendientes, false);
+        renderizarCuadrillaHoy(cacheCuadrillaHoy);
       }
       renderizarAvisosRecibidos(cacheAvisos);
     }
@@ -545,7 +635,6 @@
       return r === "ADMIN" || r === "SUPERVISOR";
     }
 
-    // Claves alineadas exactamente con 06_admin.gs (PARKING, GASOLINA, KOSOKU, HERRAMIENTAS, KONBINI_STAFF)
     function configurarPermisosEscaneo(rol) {
       const selCat = document.getElementById("selCategoriaRecibo");
       const titulo = document.getElementById("lblTituloOCR");
@@ -629,6 +718,127 @@
       } else {
         banner.classList.add("hidden");
       }
+    }
+
+    // =========================================================================
+    // MONITOR EN VIVO: QUIÉN ESTÁ TRABAJANDO HOY Y EN QUÉ GENBA
+    // =========================================================================
+    function renderizarCuadrillaHoy(info) {
+      cacheCuadrillaHoy = info || cacheCuadrillaHoy;
+      const box = document.getElementById("boxCuadrillaHoy");
+      const cont = document.getElementById("listaCuadrillaGenbasHoy");
+      const lbl = document.getElementById("lblResumenCuadrillaHoy");
+      const badge = document.getElementById("badgeTrabajandoHoy");
+      if (!box || !cont) return;
+
+      if (!sesion || !esGestor(sesion.rol)) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+
+      const data = cacheCuadrillaHoy;
+      if (!data) {
+        lbl.textContent = fechaHoyJST();
+        badge.textContent = "0";
+        cont.innerHTML = `<p class="text-xs text-slate-400 italic">${t("cuad_nadie_aun")}</p>`;
+        return;
+      }
+
+      const cantTrab = Number(data.totalTrabajando || 0);
+      const cantYas = (data.yasumis || []).length;
+      const cantSin = (data.sinMarcar || []).length;
+
+      badge.textContent = cantTrab;
+      lbl.textContent = `${data.fecha} • ${cantTrab} ${t("cuad_trabajando")} • ${cantYas} Yasumi • ${cantSin} ${t("cuad_sin_marcar")}`;
+
+      let html = "";
+
+      if (data.genbas && data.genbas.length > 0) {
+        html += data.genbas.map(g => {
+          const chips = (g.personas || []).map(p => {
+            const iconoTurno = p.turno === "NOCHE" ? "🌙" : "☀️";
+            const txtExtra = p.horasExtra > 0 ? ` <span class="text-amber-300 font-black">+${p.horasExtra}h</span>` : "";
+            const txtPend = p.estado === "PENDIENTE" ? ` <span class="text-[10px] text-amber-400">(Pend)</span>` : "";
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#0e1320] border border-slate-700 text-xs text-slate-100 font-bold">${iconoTurno} ${p.nombre}${txtExtra}${txtPend}</span>`;
+          }).join("");
+
+          return `
+            <div class="rounded-2xl bg-[#0e1320]/90 border border-emerald-500/25 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-black text-[#46f1cd] truncate">📍 ${g.genba}</span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black shrink-0">${g.cantidad} ${t("cuad_pers")}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">${chips}</div>
+            </div>
+          `;
+        }).join("");
+      } else {
+        html += `<div class="rounded-2xl bg-[#0e1320]/70 border border-slate-800 p-3 text-xs text-slate-400">${t("cuad_nadie_aun")}</div>`;
+      }
+
+      if (cantYas > 0) {
+        html += `
+          <div class="rounded-xl bg-sky-500/15 border border-sky-400/30 px-3 py-2 text-[11px] text-sky-200">
+            🏖️ <b class="uppercase">${t("cuad_yasumi_hoy")}</b> ${data.yasumis.join(", ")}
+          </div>
+        `;
+      }
+
+      if (cantSin > 0) {
+        html += `
+          <div class="rounded-xl bg-amber-500/15 border border-amber-400/30 px-3 py-2 text-[11px] text-amber-200">
+            ⏳ <b class="uppercase">${t("cuad_falta_marcar")}</b> ${data.sinMarcar.join(", ")}
+          </div>
+        `;
+      }
+
+      cont.innerHTML = html;
+    }
+
+    async function refrescarCuadrillaHoy() {
+      if (!sesion || !esGestor(sesion.rol)) return;
+      const btn = document.getElementById("btnRefrescarCuadrilla");
+      if (btn) btn.disabled = true;
+      try {
+        const r = await llamarAPI({ action: "obtenerCuadrillaHoy", usuario: sesion.usuario });
+        if (r && r.ok && r.cuadrillaHoy) {
+          renderizarCuadrillaHoy(r.cuadrillaHoy);
+        }
+      } catch (e) {} finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // CHECK VISUAL AL TERMINAR DE CARGAR RECIBO EN EL CELULAR
+    // =========================================================================
+    function mostrarCheckReciboCargado(r) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate([80, 50, 120]); } catch (eV) {}
+      }
+      const box = document.getElementById("boxCheckReciboOk");
+      const det = document.getElementById("detalleCheckReciboOk");
+      if (!box || !det) return;
+
+      const horaTxt = r.horaRecibo ? ` • 🕒 <b>${r.horaRecibo}</b>` : "";
+      const tBadge = r.tNumero
+        ? `<span class="text-emerald-300 font-bold">✅ ${r.tNumero}</span>`
+        : `<span class="text-amber-300 font-bold">⚠️ Sin T-Number (${r.tasa || "経過措置"})</span>`;
+      const linkDrive = r.urlRecibo
+        ? `<div class="pt-1"><a href="${r.urlRecibo}" target="_blank" class="inline-block px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold text-[11px]">${t("check_ver_drive")}</a></div>`
+        : "";
+
+      det.innerHTML = `
+        <div>🏪 <b>${r.proveedor || "Recibo"}</b> — <span class="text-emerald-300 font-black text-sm">¥${Number(r.monto || 0).toLocaleString()}</span></div>
+        <div>📅 ${t("check_fecha")} <b>${r.fecha || "-"}</b>${horaTxt}</div>
+        <div>📍 ${t("check_genba")} <b>${r.genbaAsignado || "General"}</b> <span class="text-slate-400">(${r.kamoku || ""})</span></div>
+        <div>🧾 Invoice: ${tBadge}</div>
+        ${linkDrive}
+      `;
+
+      box.classList.remove("hidden");
+      box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
     function obtenerTextoAvisoEnIdioma(a) {
@@ -722,6 +932,7 @@
       document.getElementById("lblFechaHoy").textContent = hoy;
       document.getElementById("inpFechaAdminYasumi").value = hoy;
       document.getElementById("lnkPanelAdmin").href = GAS_URL + "?page=login";
+      poblarGenbas([]);
       aplicarIdiomaUI();
 
       const guardado = localStorage.getItem("mimbi_android_user");
@@ -767,6 +978,7 @@
           cachePendientes = r.pendientes || [];
           poblarTrabajadores(cacheTrabajadores);
           renderizarPendientes(cachePendientes, true);
+          if (r.cuadrillaHoy) renderizarCuadrillaHoy(r.cuadrillaHoy);
         }
         if ("Notification" in window && Notification.permission === "default") {
           activarNotificaciones();
@@ -789,11 +1001,13 @@
       revisarBotonPermisoNotif();
 
       if (esGestor(sesion.rol)) {
+        document.getElementById("boxCuadrillaHoy").classList.remove("hidden");
         document.getElementById("boxGestorPendientes").classList.remove("hidden");
         document.getElementById("boxGestorYasumi").classList.remove("hidden");
         document.getElementById("boxGestorOCR").classList.remove("hidden");
         configurarPermisosEscaneo(sesion.rol);
       } else {
+        document.getElementById("boxCuadrillaHoy").classList.add("hidden");
         document.getElementById("boxGestorPendientes").classList.add("hidden");
         document.getElementById("boxGestorYasumi").classList.add("hidden");
         document.getElementById("boxGestorOCR").classList.add("hidden");
@@ -815,11 +1029,25 @@
     }
 
     function poblarGenbas(lista) {
+      if (Array.isArray(lista) && lista.length) cacheGenbas = lista;
+      const fuente = cacheGenbas;
+
       const sel = document.getElementById("selGenba");
-      if (!lista.length) return;
-      const actual = sel.value;
-      sel.innerHTML = lista.map(g => `<option value="${g.codigo}">${g.nombre}</option>`).join("");
-      if (actual && lista.some(g => String(g.codigo) === String(actual))) sel.value = actual;
+      if (sel && fuente.length) {
+        const actual = sel.value;
+        sel.innerHTML = fuente.map(g => `<option value="${g.codigo}">${g.nombre}</option>`).join("");
+        if (actual && fuente.some(g => String(g.codigo) === String(actual))) sel.value = actual;
+      }
+
+      const selRec = document.getElementById("selGenbaRecibo");
+      if (selRec) {
+        const prevRec = selRec.value || "AUTO_FECHA";
+        selRec.innerHTML =
+          `<option value="AUTO_FECHA">${t("opt_genba_auto_fecha")}</option>` +
+          `<option value="SIN_GENBA">${t("opt_genba_general")}</option>` +
+          fuente.map(g => `<option value="${g.nombre}">📍 ${g.nombre}</option>`).join("");
+        if ([...selRec.options].some(o => o.value === prevRec)) selRec.value = prevRec;
+      }
     }
 
     function poblarTrabajadores(lista) {
@@ -911,6 +1139,7 @@
           if (esGestor(sesion.rol)) {
             if (r.trabajadores) poblarTrabajadores(r.trabajadores);
             if (r.pendientes) renderizarPendientes(r.pendientes, true);
+            if (r.cuadrillaHoy) renderizarCuadrillaHoy(r.cuadrillaHoy);
           }
           if (mostrarFeedback) mostrarAviso(t("datos_actualizados"), true);
         }
@@ -928,8 +1157,9 @@
           ejecutorNombre: sesion.nombre
         });
         mostrarAviso(r.message, r.ok);
-        if (r.ok && r.pendientes) {
-          renderizarPendientes(r.pendientes, false);
+        if (r.ok) {
+          if (r.pendientes) renderizarPendientes(r.pendientes, false);
+          if (r.cuadrillaHoy) renderizarCuadrillaHoy(r.cuadrillaHoy);
           sincronizarDatos();
         }
       } catch (e) {
@@ -958,6 +1188,7 @@
         mostrarAviso(r.message, r.ok);
         if (r.ok) {
           document.getElementById("inpMotivoAdminYasumi").value = "";
+          if (r.cuadrillaHoy) renderizarCuadrillaHoy(r.cuadrillaHoy);
           sincronizarDatos();
         }
       } catch (e) {
@@ -1025,7 +1256,10 @@
           longitud: gps.lng
         });
         mostrarAviso(r.message, r.ok);
-        if (r.ok) sincronizarDatos();
+        if (r.ok) {
+          if (r.cuadrillaHoy) renderizarCuadrillaHoy(r.cuadrillaHoy);
+          sincronizarDatos();
+        }
       } catch (e) {
         mostrarAviso(e.message || "Error", false);
       } finally {
@@ -1056,6 +1290,7 @@
         mostrarAviso(r.message, r.ok);
         if (r.ok) {
           document.getElementById("inpHorasExtra").value = "";
+          if (r.cuadrillaHoy) renderizarCuadrillaHoy(r.cuadrillaHoy);
           sincronizarDatos();
         }
       } catch (e) {
@@ -1189,7 +1424,6 @@
           let x2 = Math.round((Math.min(1000, Number(b.xmax) || 1000) / 1000) * W);
           let y2 = Math.round((Math.min(1000, Number(b.ymax) || 1000) / 1000) * H);
 
-          // Pequeño margen negativo (-0.3%) igual que en PC para evitar filo de mesa
           const padX = Math.round(W * -0.003);
           const padY = Math.round(H * -0.003);
           x1 = Math.max(0, x1 - padX);
@@ -1235,6 +1469,9 @@
       if (!file && !b64RecortadoPrevio) return;
 
       const btn = document.getElementById("btnCamaraOCR");
+      const boxCheck = document.getElementById("boxCheckReciboOk");
+      if (boxCheck) boxCheck.classList.add("hidden");
+
       btn.disabled = true;
       btn.textContent = t("ia_leyendo");
 
@@ -1246,7 +1483,7 @@
           const b64Original = await comprimirFoto(file);
           if (input) input.value = "";
 
-          // Paso 1: Pedir lectura OCR + coordenadas box_2d al servidor
+          // Paso 1: Pedir lectura OCR + hora HH:MM + coordenadas box_2d al servidor
           const det = await llamarAPI({
             action: "analizarYDetectarBordesMovil",
             ejecutorUsuario: sesion.usuario,
@@ -1260,21 +1497,23 @@
           }
 
           ocrData = det.data || {};
-          // Recortar al ras + afeitar mesa en el <canvas> del teléfono
           b64Final = await recortarReciboConCajaMovil_(b64Original, ocrData.boxRecibo);
 
           if (ocrData.posibleDuplicado && !forzar) {
             const dup = ocrData.posibleDuplicado;
-            if (confirm(`⚠️ Posible recibo repetido:\n${dup.fecha} • ${dup.proveedor} • ¥${dup.monto}\n\n¿Guardar de todos modos?`)) {
+            const hDup = dup.horaExistente ? ` (${dup.horaExistente})` : "";
+            if (confirm(`⚠️ Posible recibo repetido:\n${dup.fecha}${hDup} • ${dup.proveedor} • ¥${dup.monto}\n\n¿Guardar de todos modos (ej. 2.º vehículo)?`)) {
               return await procesarReciboCamara(null, true, b64Final, ocrData);
             }
             return;
           }
         }
 
-        // Paso 2: Subir el recibo ya recortado al ras y registrar en Gastos_Fiscales
+        // Paso 2: Subir recibo recortado con Genba inteligente por fecha (o manual si eligió uno específico)
         btn.textContent = t("ia_archivando");
-        const sel = document.getElementById("selGenba");
+        const selRec = document.getElementById("selGenbaRecibo");
+        const genbaElegido = selRec ? selRec.value : "AUTO_FECHA";
+        const esGenbaManual = genbaElegido !== "AUTO_FECHA" && genbaElegido !== "SIN_GENBA";
 
         const r = await llamarAPI({
           action: "escanearReciboRapido",
@@ -1285,12 +1524,13 @@
           ocrDataPrevia: ocrData,
           metodoPago: document.getElementById("selMetodoPago").value,
           motivo: document.getElementById("inpMotivoRecibo").value,
-          genba: sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "",
+          genba: genbaElegido,
+          genbaManual: esGenbaManual,
           forzarDuplicado: forzar
         });
 
         if (!r.ok && r.posibleDuplicado && !forzar) {
-          if (confirm(`⚠️ ${r.message}\n\nOK?`)) {
+          if (confirm(`⚠️ ${r.message}\n\n¿Guardar de todos modos?`)) {
             return await procesarReciboCamara(null, true, b64Final, ocrData);
           }
           return;
@@ -1301,8 +1541,9 @@
           return;
         }
 
-        const tagT = r.tNumero ? ` • ${r.tNumero}` : "";
-        mostrarAviso(`✅ ${r.proveedor} • ¥${Number(r.monto).toLocaleString()} (${r.kamoku}${tagT})`, true);
+        document.getElementById("inpMotivoRecibo").value = "";
+        mostrarCheckReciboCargado(r);
+        mostrarAviso(r.message || `✅ ${r.proveedor} • ¥${Number(r.monto).toLocaleString()}`, true);
       } catch (e) {
         mostrarAviso(e.message || "Error", false);
       } finally {
