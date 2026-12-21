@@ -192,6 +192,34 @@
       </div>
     </div>
 
+    <!-- ACORDEÓN 1B: MIS SEIKYŪSHO / COMPROBANTES DE PAGO (確定申告 PARA FUNCIONARIOS GAICHU) -->
+    <div id="accMisSeikyushos" class="card border-amber-400/35">
+      <button type="button" class="acc-header" onclick="abrirMisSeikyushos()">
+        <span data-i18n="acc_mis_seikyusho" class="font-extrabold text-sm uppercase tracking-wider text-amber-300">📄 Mis Seikyūsho (確定申告)</span>
+        <span class="acc-chevron">▼</span>
+      </button>
+
+      <div class="acc-body space-y-3 hidden">
+        <div class="flex items-center justify-between gap-2">
+          <select id="selAnioMiSeikyusho" class="text-xs font-bold w-28" onchange="cargarMisSeikyushosAnio()">
+            <option value="2026">2026年</option>
+            <option value="2025">2025年</option>
+            <option value="2027">2027年</option>
+          </select>
+          <div class="text-right">
+            <p data-i18n="lbl_total_anual_seik" class="text-[10px] text-slate-400 uppercase font-bold">Total Anual Declarable</p>
+            <p id="lblMontoAnualSeik" class="text-base font-black text-[#46f1cd]">¥0</p>
+          </div>
+        </div>
+
+        <button type="button" id="btnPdfAnualSeik" onclick="descargarPdfSeikyushoPropio('ANUAL', this)" data-i18n="btn_pdf_anual_seik" class="w-full py-3 rounded-2xl bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg hidden">
+          📥 Descargar Resumen Anual PDF (確定申告)
+        </button>
+
+        <div id="listaMisSeikyushosMeses" class="space-y-2 max-h-72 overflow-y-auto pr-0.5"></div>
+      </div>
+    </div>
+
     <!-- ACORDEÓN 2: APROBAR EXTRAS / NOCHE -->
     <div id="boxGestorPendientes" class="card border-indigo-400/40 hidden">
       <button type="button" class="acc-header" onclick="toggleAcordeon('boxGestorPendientes')">
@@ -226,7 +254,7 @@
       </div>
     </div>
 
-    <!-- ACORDEÓN 4: ESCÁNER RECIBOS CON AUTO-RECORTE AL RAS + AUTO-GENBA POR FECHA -->
+    <!-- ACORDEÓN 4: ESCÁNER RECIBOS CON AUTO-RECORTE + CONFIRMACIÓN DE FECHA + AUTO-GENBA -->
     <div id="boxGestorOCR" class="card border-[#46f1cd]/40 hidden">
       <button type="button" class="acc-header" onclick="toggleAcordeon('boxGestorOCR')">
         <span id="lblTituloOCR" class="font-extrabold text-sm uppercase tracking-wider text-amber-300">🧾 Escáner Recibos (青色申告)</span>
@@ -258,6 +286,50 @@
         <button id="btnCamaraOCR" onclick="document.getElementById('camRecibo').click()" data-i18n="btn_foto_recibo" class="w-full py-4 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg">
           📸 Sacar Foto a Recibo y Archivar
         </button>
+
+        <!-- TARJETA DE CONFIRMACIÓN PREVIA (FECHA / MONTO / PROVEEDOR) ANTES DE GUARDAR -->
+        <div id="boxConfirmarRecibo" class="hidden anim-check rounded-2xl bg-slate-900/95 border-2 border-amber-400 p-3.5 text-xs space-y-3 shadow-xl">
+          <div class="flex items-center justify-between gap-2">
+            <p data-i18n="conf_titulo" class="font-black text-amber-300 text-xs uppercase tracking-wider">🔍 Confirmar antes de archivar</p>
+            <span id="badgeTNumPrevio" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0"></span>
+          </div>
+
+          <!-- Alerta automática si el OCR detectó un año distinto al actual -->
+          <div id="alertaAnioDistinto" class="hidden p-2.5 rounded-xl bg-rose-500/20 border border-rose-400 text-rose-200 text-[11px] flex items-center justify-between gap-2">
+            <span id="txtAlertaAnio">⚠️ Año distinto detectado</span>
+            <button type="button" id="btnCorregirAnioActual" onclick="forzarAnioActualRecibo()" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-[10px] shrink-0">
+              Usar 2026
+            </button>
+          </div>
+
+          <div class="flex gap-3 items-start">
+            <img id="imgPreviaRecorte" src="" alt="Recibo" class="w-20 h-28 object-cover rounded-xl border border-slate-700 bg-black shrink-0" />
+            <div class="flex-1 space-y-2">
+              <div>
+                <label data-i18n="conf_fecha" class="text-[10px] text-amber-300 font-bold uppercase">📅 Fecha del Recibo</label>
+                <input type="date" id="inpConfFecha" class="text-xs font-black py-2 mt-0.5 border-amber-400/60" onchange="verificarAlertaAnioPrevio()" />
+              </div>
+              <div>
+                <label data-i18n="conf_monto" class="text-[10px] text-slate-400 font-bold uppercase">💴 Monto Total (¥)</label>
+                <input type="number" id="inpConfMonto" class="text-xs font-black py-2 mt-0.5" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label data-i18n="conf_prov" class="text-[10px] text-slate-400 font-bold uppercase">🏪 Comercio / Proveedor</label>
+            <input type="text" id="inpConfProveedor" class="text-xs py-2 mt-0.5" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" id="btnConfirmarGuardadoRecibo" onclick="confirmarYArchivarRecibo(false)" data-i18n="btn_conf_guardar" class="py-3 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg">
+              ✅ Confirmar y Guardar
+            </button>
+            <button type="button" onclick="cancelarPreviaRecibo()" data-i18n="btn_conf_cancelar" class="py-3 rounded-xl bg-slate-800 border border-slate-700 text-rose-300 font-bold text-xs uppercase">
+              ✕ Cancelar
+            </button>
+          </div>
+        </div>
 
         <!-- TARJETA DE CHECK VISUAL AL TERMINAR DE CARGAR TODO EL RECIBO -->
         <div id="boxCheckReciboOk" class="hidden anim-check rounded-2xl bg-emerald-950/80 border-2 border-emerald-400 p-3.5 text-xs space-y-2 shadow-xl">
@@ -341,6 +413,13 @@
         gps_guardando: "📡 Obteniendo GPS y guardando...",
         btn_enviar_extra: "⏰ Enviar Solicitud de Horas Extra",
         enviando: "Enviando...",
+        acc_mis_seikyusho: "📄 Mis Seikyūsho (確定申告)",
+        lbl_total_anual_seik: "Total Anual Declarable",
+        btn_pdf_anual_seik: "📥 Descargar Resumen Anual PDF (確定申告)",
+        cargando_seik: "Cargando tus comprobantes...",
+        sin_seik_anio: "Aún no hay comprobantes cerrados en este año.",
+        generando_pdf: "⏳ Generando PDF...",
+        pdf_listo: "✅ PDF descargado en tu teléfono.",
         acc_aprobar: "⏳ Aprobar Extras / Noche",
         sin_pendientes: "No hay peticiones pendientes por aprobar.",
         btn_aprobar: "✅ Aprobar",
@@ -366,6 +445,12 @@
         btn_foto_recibo: "📸 Sacar Foto a Recibo y Archivar",
         ia_leyendo: "🤖 Leyendo y recortando bordes con IA...",
         ia_archivando: "✂️ Archivando recibo recortado...",
+        conf_titulo: "🔍 Confirmar antes de archivar",
+        conf_fecha: "📅 Fecha del Recibo",
+        conf_monto: "💴 Monto Total (¥)",
+        conf_prov: "🏪 Comercio / Proveedor",
+        btn_conf_guardar: "✅ Confirmar y Guardar",
+        btn_conf_cancelar: "✕ Cancelar",
         check_recibo_tit: "¡RECIBO GUARDADO CON ÉXITO!",
         check_fecha: "Fecha ticket:",
         check_genba: "Genba:",
@@ -415,6 +500,13 @@
         gps_guardando: "📡 Obtendo GPS e salvando...",
         btn_enviar_extra: "⏰ Enviar Pedido de Horas Extras",
         enviando: "Enviando...",
+        acc_mis_seikyusho: "📄 Meus Seikyūsho (確定申告)",
+        lbl_total_anual_seik: "Total Anual para Declaração",
+        btn_pdf_anual_seik: "📥 Baixar Resumo Anual PDF (確定申告)",
+        cargando_seik: "Carregando seus comprovantes...",
+        sin_seik_anio: "Ainda não há comprovantes fechados neste ano.",
+        generando_pdf: "⏳ Gerando PDF...",
+        pdf_listo: "✅ PDF baixado no seu celular.",
         acc_aprobar: "⏳ Aprovar Extras / Noite",
         sin_pendientes: "Não há pedidos pendentes para aprovar.",
         btn_aprobar: "✅ Aprovar",
@@ -440,6 +532,12 @@
         btn_foto_recibo: "📸 Tirar Foto do Recibo e Arquivar",
         ia_leyendo: "🤖 Lendo e recortando bordas com IA...",
         ia_archivando: "✂️ Arquivando recibo recortado...",
+        conf_titulo: "🔍 Confirmar antes de arquivar",
+        conf_fecha: "📅 Data do Recibo",
+        conf_monto: "💴 Valor Total (¥)",
+        conf_prov: "🏪 Comércio / Fornecedor",
+        btn_conf_guardar: "✅ Confirmar e Salvar",
+        btn_conf_cancelar: "✕ Cancelar",
         check_recibo_tit: "RECIBO SALVO COM SUCESSO!",
         check_fecha: "Data recibo:",
         check_genba: "Genba:",
@@ -489,6 +587,13 @@
         gps_guardando: "📡 GPS取得・保存中...",
         btn_enviar_extra: "⏰ 残業時間を申請する",
         enviando: "送信中...",
+        acc_mis_seikyusho: "📄 請求書・年間支払明細 (確定申告)",
+        lbl_total_anual_seik: "年間支払合計額",
+        btn_pdf_anual_seik: "📥 年間支払合計PDFをダウンロード (確定申告用)",
+        cargando_seik: "明細データを読み込み中...",
+        sin_seik_anio: "この年の確定済み支払データはまだありません。",
+        generando_pdf: "⏳ PDFを作成中...",
+        pdf_listo: "✅ PDFを端末に保存しました。",
         acc_aprobar: "⏳ 残業・夜勤の承認待ち",
         sin_pendientes: "現在、承認待ちの申請はありません。",
         btn_aprobar: "✅ 承認",
@@ -514,6 +619,12 @@
         btn_foto_recibo: "📸 領収書を撮影して保存",
         ia_leyendo: "🤖 AIが領収書を読み取り＆自動トリミング中...",
         ia_archivando: "✂️ トリミング済み領収書を保存中...",
+        conf_titulo: "🔍 保存前の内容確認",
+        conf_fecha: "📅 領収書の日付",
+        conf_monto: "💴 合計金額 (¥)",
+        conf_prov: "🏪 店舗・支払先",
+        btn_conf_guardar: "✅ 確定して保存",
+        btn_conf_cancelar: "✕ キャンセル",
         check_recibo_tit: "領収書の保存が完了しました！",
         check_fecha: "領収書日付:",
         check_genba: "現場:",
@@ -551,9 +662,17 @@
     let cachePendientes = [];
     let cacheAvisos = [];
     let cacheCuadrillaHoy = null;
+    let seikyushosCargadosAnio = null;
+    let estadoReciboPendiente = null;
 
     function t(clave) {
       return (I18N[idiomaActual] && I18N[idiomaActual][clave]) || I18N.es[clave] || clave;
+    }
+
+    function esTitularKojinUI_(uObj) {
+      if (!uObj) return false;
+      const comb = (String(uObj.usuario || "") + " " + String(uObj.nombre || "")).toLowerCase();
+      return /lorenzo|tsuyoshi|ロレンソ|ツヨシ|中山剛|中山 剛/.test(comb);
     }
 
     function aplicarIdiomaUI() {
@@ -932,6 +1051,13 @@
       document.getElementById("lblFechaHoy").textContent = hoy;
       document.getElementById("inpFechaAdminYasumi").value = hoy;
       document.getElementById("lnkPanelAdmin").href = GAS_URL + "?page=login";
+
+      const anioHoyStr = hoy.slice(0, 4);
+      const selAnioS = document.getElementById("selAnioMiSeikyusho");
+      if (selAnioS && [...selAnioS.options].some(o => o.value === anioHoyStr)) {
+        selAnioS.value = anioHoyStr;
+      }
+
       poblarGenbas([]);
       aplicarIdiomaUI();
 
@@ -967,6 +1093,7 @@
           return;
         }
         sesion = r.user;
+        seikyushosCargadosAnio = null;
         localStorage.setItem("mimbi_android_user", JSON.stringify(sesion));
         mostrarPantallaApp();
         poblarGenbas(r.genbas || []);
@@ -999,6 +1126,15 @@
       document.getElementById("lblNombre").textContent = sesion.nombre;
       document.getElementById("lblRol").textContent = sesion.rol;
       revisarBotonPermisoNotif();
+
+      const boxMisSeik = document.getElementById("accMisSeikyushos");
+      if (boxMisSeik) {
+        if (esTitularKojinUI_(sesion)) {
+          boxMisSeik.classList.add("hidden");
+        } else {
+          boxMisSeik.classList.remove("hidden");
+        }
+      }
 
       if (esGestor(sesion.rol)) {
         document.getElementById("boxCuadrillaHoy").classList.remove("hidden");
@@ -1302,7 +1438,134 @@
     }
 
     // =========================================================================
-    // MOTOR DE RECORTE IA BOX_2D + PODADOR DE BORDES DE MESA EN EL CELULAR
+    // DESCARGA DE SEIKYŪSHO PROPIOS DEL FUNCIONARIO (MENSUAL Y ANUAL 確定申告)
+    // =========================================================================
+    function abrirMisSeikyushos() {
+      const card = document.getElementById("accMisSeikyushos");
+      if (!card) return;
+      const body = card.querySelector(".acc-body");
+      const vaAAbrir = body.classList.contains("hidden");
+      toggleAcordeon("accMisSeikyushos");
+      if (vaAAbrir && seikyushosCargadosAnio !== document.getElementById("selAnioMiSeikyusho").value) {
+        cargarMisSeikyushosAnio();
+      }
+    }
+
+    async function cargarMisSeikyushosAnio() {
+      if (!sesion) return;
+      const anio = document.getElementById("selAnioMiSeikyusho").value;
+      const cont = document.getElementById("listaMisSeikyushosMeses");
+      const btnAnual = document.getElementById("btnPdfAnualSeik");
+      const lblTotal = document.getElementById("lblMontoAnualSeik");
+
+      cont.innerHTML = `<p class="text-xs text-slate-400 italic py-2">${t("cargando_seik")}</p>`;
+      btnAnual.classList.add("hidden");
+
+      try {
+        const r = await llamarAPI({
+          action: "listarMisSeikyushos",
+          usuario: sesion.usuario,
+          anio: anio
+        });
+
+        if (!r.ok) {
+          cont.innerHTML = `<p class="text-xs text-rose-400 py-2">${r.message || "Error"}</p>`;
+          return;
+        }
+
+        if (r.esDueno) {
+          document.getElementById("accMisSeikyushos").classList.add("hidden");
+          return;
+        }
+
+        seikyushosCargadosAnio = anio;
+        lblTotal.textContent = "¥" + Number(r.totalAnual || 0).toLocaleString();
+
+        const meses = r.meses || [];
+        if (!meses.length || Number(r.totalAnual || 0) <= 0) {
+          cont.innerHTML = `<p class="text-xs text-slate-400 italic py-2">${t("sin_seik_anio")}</p>`;
+          return;
+        }
+
+        btnAnual.classList.remove("hidden");
+
+        cont.innerHTML = [...meses].reverse().map(m => {
+          const detExtra = m.extras > 0 ? ` • +${m.extras}h` : "";
+          const detNoche = m.noches > 0 ? ` • 🌙${m.noches}` : "";
+          return `
+            <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#0e1320] border border-slate-700/80">
+              <div class="min-w-0">
+                <p class="text-xs font-black text-white">${m.etiqueta} <span class="text-[#46f1cd] ml-1">¥${Number(m.total || 0).toLocaleString()}</span></p>
+                <p class="text-[10px] text-slate-400 truncate">${m.rango} • ${m.dias}日${detNoche}${detExtra}</p>
+              </div>
+              <button type="button" onclick="descargarPdfSeikyushoPropio(${m.mesNum}, this)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-300 text-xs font-black shrink-0">
+                ⬇️ PDF
+              </button>
+            </div>
+          `;
+        }).join("");
+      } catch (e) {
+        cont.innerHTML = `<p class="text-xs text-rose-400 py-2">${e.message || "Error"}</p>`;
+      }
+    }
+
+    async function descargarPdfSeikyushoPropio(mesOAnual, btnEl) {
+      if (!sesion) return;
+      const anio = document.getElementById("selAnioMiSeikyusho").value;
+      const txtOrig = btnEl ? btnEl.textContent : "";
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = t("generando_pdf");
+      }
+
+      try {
+        const paquete = JSON.stringify({
+          apiKey: API_KEY,
+          action: "descargarMiSeikyushoPdf",
+          usuario: sesion.usuario,
+          anio: anio,
+          mes: mesOAnual
+        });
+        const resHttp = await fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: paquete
+        });
+        const r = JSON.parse(await resHttp.text());
+
+        if (!r.ok || !r.pdfBase64) {
+          mostrarAviso(r.message || "Error PDF", false);
+          return;
+        }
+
+        const bin = atob(r.pdfBase64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const blob = new Blob([bytes], { type: "application/pdf" });
+        const blobUrl = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = r.filename || `Seikyusho_${anio}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+        mostrarAviso(t("pdf_listo"), true);
+      } catch (e) {
+        mostrarAviso(e.message || "Error", false);
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = txtOrig;
+        }
+      }
+    }
+
+    // =========================================================================
+    // MOTOR DE RECORTE IA BOX_2D + CONFIRMACIÓN PREVIA DE FECHA ANTES DE GUARDAR
     // =========================================================================
     function comprimirFoto(file) {
       return new Promise((resolve, reject) => {
@@ -1464,53 +1727,130 @@
       });
     }
 
-    async function procesarReciboCamara(input, forzar = false, b64RecortadoPrevio = null, ocrDataPrevia = null) {
+    function verificarAlertaAnioPrevio() {
+      const inp = document.getElementById("inpConfFecha");
+      const val = inp ? (inp.value || "") : "";
+      const anioTicket = val.slice(0, 4);
+      const anioActual = fechaHoyJST().slice(0, 4);
+      const boxAlerta = document.getElementById("alertaAnioDistinto");
+      const txtAlerta = document.getElementById("txtAlertaAnio");
+      const btnCorr = document.getElementById("btnCorregirAnioActual");
+      if (!boxAlerta) return;
+
+      if (anioTicket && anioTicket !== anioActual) {
+        txtAlerta.textContent = `⚠️ La IA leyó año ${anioTicket} (caerá en carpeta ${anioTicket})`;
+        if (btnCorr) btnCorr.textContent = `Cambiar a ${anioActual}`;
+        boxAlerta.classList.remove("hidden");
+      } else {
+        boxAlerta.classList.add("hidden");
+      }
+    }
+
+    function forzarAnioActualRecibo() {
+      const inp = document.getElementById("inpConfFecha");
+      const anioActual = fechaHoyJST().slice(0, 4);
+      if (inp && inp.value && inp.value.length >= 10) {
+        inp.value = anioActual + inp.value.slice(4);
+        verificarAlertaAnioPrevio();
+      }
+    }
+
+    function cancelarPreviaRecibo() {
+      estadoReciboPendiente = null;
+      const boxConf = document.getElementById("boxConfirmarRecibo");
+      if (boxConf) boxConf.classList.add("hidden");
+    }
+
+    async function procesarReciboCamara(input) {
       const file = input && input.files ? input.files[0] : null;
-      if (!file && !b64RecortadoPrevio) return;
+      if (!file) return;
 
       const btn = document.getElementById("btnCamaraOCR");
       const boxCheck = document.getElementById("boxCheckReciboOk");
+      const boxConf = document.getElementById("boxConfirmarRecibo");
       if (boxCheck) boxCheck.classList.add("hidden");
+      if (boxConf) boxConf.classList.add("hidden");
 
       btn.disabled = true;
       btn.textContent = t("ia_leyendo");
 
       try {
-        let b64Final = b64RecortadoPrevio;
-        let ocrData = ocrDataPrevia;
+        const b64Original = await comprimirFoto(file);
+        if (input) input.value = "";
 
-        if (!b64Final) {
-          const b64Original = await comprimirFoto(file);
-          if (input) input.value = "";
+        // Paso 1: Leer OCR + Hora HH:MM + Dirección + Coordenadas box_2d
+        const det = await llamarAPI({
+          action: "analizarYDetectarBordesMovil",
+          ejecutorUsuario: sesion.usuario,
+          archivoBase64: b64Original,
+          forzarDuplicado: false
+        });
 
-          // Paso 1: Pedir lectura OCR + hora HH:MM + coordenadas box_2d al servidor
-          const det = await llamarAPI({
-            action: "analizarYDetectarBordesMovil",
-            ejecutorUsuario: sesion.usuario,
-            archivoBase64: b64Original,
-            forzarDuplicado: forzar
-          });
-
-          if (!det.ok) {
-            mostrarAviso(det.message || "Error OCR", false);
-            return;
-          }
-
-          ocrData = det.data || {};
-          b64Final = await recortarReciboConCajaMovil_(b64Original, ocrData.boxRecibo);
-
-          if (ocrData.posibleDuplicado && !forzar) {
-            const dup = ocrData.posibleDuplicado;
-            const hDup = dup.horaExistente ? ` (${dup.horaExistente})` : "";
-            if (confirm(`⚠️ Posible recibo repetido:\n${dup.fecha}${hDup} • ${dup.proveedor} • ¥${dup.monto}\n\n¿Guardar de todos modos (ej. 2.º vehículo)?`)) {
-              return await procesarReciboCamara(null, true, b64Final, ocrData);
-            }
-            return;
-          }
+        if (!det.ok) {
+          mostrarAviso(det.message || "Error OCR", false);
+          return;
         }
 
-        // Paso 2: Subir recibo recortado con Genba inteligente por fecha (o manual si eligió uno específico)
-        btn.textContent = t("ia_archivando");
+        const ocrData = det.data || {};
+        const b64Recortado = await recortarReciboConCajaMovil_(b64Original, ocrData.boxRecibo);
+
+        // Guardar en memoria y abrir tarjeta de confirmación para verificar fecha/monto/proveedor
+        estadoReciboPendiente = {
+          b64Final: b64Recortado,
+          ocrData: ocrData
+        };
+
+        document.getElementById("imgPreviaRecorte").src = b64Recortado;
+        document.getElementById("inpConfFecha").value = ocrData.fecha || fechaHoyJST();
+        document.getElementById("inpConfMonto").value = Number(ocrData.montoTotal || 0);
+        document.getElementById("inpConfProveedor").value = ocrData.proveedor || "";
+
+        const badgeT = document.getElementById("badgeTNumPrevio");
+        if (badgeT) {
+          badgeT.textContent = ocrData.tNumero
+            ? `✅ ${ocrData.tNumero}`
+            : `⚠️ Sin T (${ocrData.tasaSugerida || "経過措置"})`;
+        }
+
+        verificarAlertaAnioPrevio();
+
+        if (boxConf) {
+          boxConf.classList.remove("hidden");
+          boxConf.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      } catch (e) {
+        mostrarAviso(e.message || "Error", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = t("btn_foto_recibo");
+      }
+    }
+
+    async function confirmarYArchivarRecibo(forzarDup = false) {
+      if (!estadoReciboPendiente) return;
+
+      const btnGuardar = document.getElementById("btnConfirmarGuardadoRecibo");
+      const txtOrig = btnGuardar.textContent;
+      btnGuardar.disabled = true;
+      btnGuardar.textContent = t("ia_archivando");
+
+      try {
+        const ocrConfirmado = {
+          ...estadoReciboPendiente.ocrData,
+          fecha: document.getElementById("inpConfFecha").value || fechaHoyJST(),
+          montoTotal: Math.round(Number(document.getElementById("inpConfMonto").value || 0)),
+          proveedor: document.getElementById("inpConfProveedor").value.trim() || "Recibo Móvil"
+        };
+
+        if (ocrConfirmado.posibleDuplicado && !forzarDup) {
+          const dup = ocrConfirmado.posibleDuplicado;
+          const hDup = dup.horaExistente ? ` (${dup.horaExistente})` : "";
+          if (!confirm(`⚠️ Posible recibo repetido:\n${dup.fecha}${hDup} • ${dup.proveedor} • ¥${dup.monto}\n\n¿Guardar de todos modos (ej. 2.º vehículo)?`)) {
+            return;
+          }
+          forzarDup = true;
+        }
+
         const selRec = document.getElementById("selGenbaRecibo");
         const genbaElegido = selRec ? selRec.value : "AUTO_FECHA";
         const esGenbaManual = genbaElegido !== "AUTO_FECHA" && genbaElegido !== "SIN_GENBA";
@@ -1520,18 +1860,20 @@
           ejecutorUsuario: sesion.usuario,
           ejecutorNombre: sesion.nombre,
           categoriaFija: document.getElementById("selCategoriaRecibo").value,
-          archivoBase64: b64Final,
-          ocrDataPrevia: ocrData,
+          archivoBase64: estadoReciboPendiente.b64Final,
+          ocrDataPrevia: ocrConfirmado,
           metodoPago: document.getElementById("selMetodoPago").value,
           motivo: document.getElementById("inpMotivoRecibo").value,
           genba: genbaElegido,
           genbaManual: esGenbaManual,
-          forzarDuplicado: forzar
+          forzarDuplicado: forzarDup
         });
 
-        if (!r.ok && r.posibleDuplicado && !forzar) {
+        if (!r.ok && r.posibleDuplicado && !forzarDup) {
           if (confirm(`⚠️ ${r.message}\n\n¿Guardar de todos modos?`)) {
-            return await procesarReciboCamara(null, true, b64Final, ocrData);
+            btnGuardar.disabled = false;
+            btnGuardar.textContent = txtOrig;
+            return await confirmarYArchivarRecibo(true);
           }
           return;
         }
@@ -1541,14 +1883,16 @@
           return;
         }
 
+        estadoReciboPendiente = null;
+        document.getElementById("boxConfirmarRecibo").classList.add("hidden");
         document.getElementById("inpMotivoRecibo").value = "";
         mostrarCheckReciboCargado(r);
         mostrarAviso(r.message || `✅ ${r.proveedor} • ¥${Number(r.monto).toLocaleString()}`, true);
       } catch (e) {
         mostrarAviso(e.message || "Error", false);
       } finally {
-        btn.disabled = false;
-        btn.textContent = t("btn_foto_recibo");
+        btnGuardar.disabled = false;
+        btnGuardar.textContent = txtOrig;
       }
     }
 
