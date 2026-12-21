@@ -200,7 +200,7 @@
       </div>
     </div>
 
-    <!-- ACORDEÓN 4: ESCÁNER RECIBOS -->
+    <!-- ACORDEÓN 4: ESCÁNER RECIBOS CON AUTO-RECORTE AL RAS -->
     <div id="boxGestorOCR" class="card border-[#46f1cd]/40 hidden">
       <button type="button" class="acc-header" onclick="toggleAcordeon('boxGestorOCR')">
         <span id="lblTituloOCR" class="font-extrabold text-sm uppercase tracking-wider text-amber-300">🧾 Escáner Recibos (青色申告)</span>
@@ -311,7 +311,8 @@
         pago_tarjeta: "💳 Tarjeta",
         ph_nota_recibo: "Nota (ej: Parking obra)",
         btn_foto_recibo: "📸 Sacar Foto a Recibo y Archivar",
-        ia_leyendo: "🤖 Gemini IA leyendo y archivando...",
+        ia_leyendo: "🤖 Leyendo y recortando bordes con IA...",
+        ia_archivando: "✂️ Archivando recibo recortado...",
         btn_panel_web: "💻 Abrir Panel Ejecutivo Completo",
         acc_salario: "💸 Avisar Salario Depositado",
         todo_equipo: "👥 Todo el equipo",
@@ -370,7 +371,8 @@
         pago_tarjeta: "💳 Cartão",
         ph_nota_recibo: "Nota (ex: Parking obra)",
         btn_foto_recibo: "📸 Tirar Foto do Recibo e Arquivar",
-        ia_leyendo: "🤖 Gemini IA lendo e arquivando...",
+        ia_leyendo: "🤖 Lendo e recortando bordas com IA...",
+        ia_archivando: "✂️ Arquivando recibo recortado...",
         btn_panel_web: "💻 Abrir Painel Executivo Completo",
         acc_salario: "💸 Avisar Salário Depositado",
         todo_equipo: "👥 Toda a equipe",
@@ -429,7 +431,8 @@
         pago_tarjeta: "💳 法人カード",
         ph_nota_recibo: "メモ (例: 現場駐車場)",
         btn_foto_recibo: "📸 領収書を撮影して保存",
-        ia_leyendo: "🤖 AIが領収書を読み取り中...",
+        ia_leyendo: "🤖 AIが領収書を読み取り＆自動トリミング中...",
+        ia_archivando: "✂️ トリミング済み領収書を保存中...",
         btn_panel_web: "💻 管理者フルパネルを開く",
         acc_salario: "💸 給与振込完了の通知",
         todo_equipo: "👥 全スタッフ",
@@ -542,6 +545,7 @@
       return r === "ADMIN" || r === "SUPERVISOR";
     }
 
+    // Claves alineadas exactamente con 06_admin.gs (PARKING, GASOLINA, KOSOKU, HERRAMIENTAS, KONBINI_STAFF)
     function configurarPermisosEscaneo(rol) {
       const selCat = document.getElementById("selCategoriaRecibo");
       const titulo = document.getElementById("lblTituloOCR");
@@ -553,17 +557,17 @@
         lnkAdmin.classList.remove("hidden");
         selCat.innerHTML = `
           <option value="AUTO">${t("cat_auto")}</option>
-          <option value="ESTACIONAMIENTO">${t("cat_parking")}</option>
+          <option value="PARKING">${t("cat_parking")}</option>
           <option value="GASOLINA">${t("cat_gasolina")}</option>
-          <option value="PEAJE">${t("cat_peaje")}</option>
+          <option value="KOSOKU">${t("cat_peaje")}</option>
           <option value="HERRAMIENTAS">${t("cat_herramientas")}</option>
-          <option value="HIDRATACION">${t("cat_bebidas")}</option>
+          <option value="KONBINI_STAFF">${t("cat_bebidas")}</option>
         `;
       } else {
         titulo.textContent = t("ocr_sup");
         lnkAdmin.classList.add("hidden");
         selCat.innerHTML = `
-          <option value="ESTACIONAMIENTO">${t("cat_parking")}</option>
+          <option value="PARKING">${t("cat_parking")}</option>
           <option value="GASOLINA">${t("cat_gasolina")}</option>
         `;
       }
@@ -697,7 +701,7 @@
       const paquete = JSON.stringify({ ...payload, apiKey: API_KEY });
       let res;
 
-      if (!payload.archivoBase64 && paquete.length < 1800) {
+      if (!payload.archivoBase64 && !payload.ocrDataPrevia && paquete.length < 1800) {
         const urlGet = `${GAS_URL}?apiPayload=${encodeURIComponent(paquete)}&_t=${Date.now()}`;
         res = await fetch(urlGet, { method: "GET", redirect: "follow", cache: "no-store" });
       } else {
@@ -1062,13 +1066,16 @@
       }
     }
 
+    // =========================================================================
+    // MOTOR DE RECORTE IA BOX_2D + PODADOR DE BORDES DE MESA EN EL CELULAR
+    // =========================================================================
     function comprimirFoto(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = e => {
           const img = new Image();
           img.onload = () => {
-            let w = img.width, h = img.height, max = 1500;
+            let w = img.width, h = img.height, max = 1750;
             if (w > max || h > max) {
               if (w > h) { h = Math.round((h * max) / w); w = max; }
               else { w = Math.round((w * max) / h); h = max; }
@@ -1076,7 +1083,7 @@
             const c = document.createElement("canvas");
             c.width = w; c.height = h;
             c.getContext("2d").drawImage(img, 0, 0, w, h);
-            resolve(c.toDataURL("image/jpeg", 0.82));
+            resolve(c.toDataURL("image/jpeg", 0.86));
           };
           img.onerror = reject;
           img.src = e.target.result;
@@ -1086,17 +1093,187 @@
       });
     }
 
-    async function procesarReciboCamara(input, forzar = false, b64Previo = null) {
+    function afeitarBordesResidualesMovil_(canvasOrig) {
+      const W = canvasOrig.width, H = canvasOrig.height;
+      if (W < 80 || H < 80) return canvasOrig;
+
+      const ctx = canvasOrig.getContext("2d");
+      const imgData = ctx.getImageData(0, 0, W, H).data;
+
+      const lumAt = (x, y) => {
+        const i = (y * W + x) * 4;
+        return 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+      };
+      const satAt = (x, y) => {
+        const i = (y * W + x) * 4;
+        const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2];
+        return Math.max(r, g, b) - Math.min(r, g, b);
+      };
+
+      const muestrasPapel = [];
+      const xIniC = Math.floor(W * 0.25), xFinC = Math.floor(W * 0.75);
+      const yIniC = Math.floor(H * 0.20), yFinC = Math.floor(H * 0.80);
+      const stepX = Math.max(2, Math.floor((xFinC - xIniC) / 25));
+      const stepY = Math.max(2, Math.floor((yFinC - yIniC) / 25));
+
+      for (let y = yIniC; y <= yFinC; y += stepY) {
+        for (let x = xIniC; x <= xFinC; x += stepX) {
+          muestrasPapel.push(lumAt(x, y));
+        }
+      }
+      muestrasPapel.sort((a, b) => a - b);
+      const lumPapel = muestrasPapel[Math.floor(muestrasPapel.length * 0.75)] || 200;
+      if (lumPapel < 115) return canvasOrig;
+
+      const umbralPapel = lumPapel * 0.66;
+      const esPixelPapel = (x, y) => lumAt(x, y) >= umbralPapel && satAt(x, y) < 68;
+
+      const filaEsPapel = (y) => {
+        let ok = 0, tot = 0;
+        const ini = Math.floor(W * 0.12), fin = Math.ceil(W * 0.88), paso = Math.max(1, Math.floor(W / 120));
+        for (let x = ini; x < fin; x += paso) { tot++; if (esPixelPapel(x, y)) ok++; }
+        return tot > 0 && (ok / tot) >= 0.42;
+      };
+
+      const colEsPapel = (x) => {
+        let ok = 0, tot = 0;
+        const ini = Math.floor(H * 0.10), fin = Math.ceil(H * 0.90), paso = Math.max(1, Math.floor(H / 140));
+        for (let y = ini; y < fin; y += paso) { tot++; if (esPixelPapel(x, y)) ok++; }
+        return tot > 0 && (ok / tot) >= 0.42;
+      };
+
+      const maxTrimX = Math.floor(W * 0.22);
+      const maxTrimY = Math.floor(H * 0.22);
+
+      let top = 0;
+      while (top < maxTrimY && !filaEsPapel(top)) top++;
+
+      let bottom = H - 1;
+      while (bottom > H - 1 - maxTrimY && !filaEsPapel(bottom)) bottom--;
+
+      let left = 0;
+      while (left < maxTrimX && !colEsPapel(left)) left++;
+
+      let right = W - 1;
+      while (right > W - 1 - maxTrimX && !colEsPapel(right)) right--;
+
+      const inset = 2;
+      left = Math.min(W - 40, left + (left > 0 ? inset : 0));
+      top = Math.min(H - 40, top + (top > 0 ? inset : 0));
+      right = Math.max(left + 40, right - (right < W - 1 ? inset : 0));
+      bottom = Math.max(top + 40, bottom - (bottom < H - 1 ? inset : 0));
+
+      const nW = right - left + 1;
+      const nH = bottom - top + 1;
+      if (nW >= W - 2 && nH >= H - 2) return canvasOrig;
+      if (nW < W * 0.40 || nH < H * 0.40) return canvasOrig;
+
+      const cOut = document.createElement("canvas");
+      cOut.width = nW;
+      cOut.height = nH;
+      cOut.getContext("2d").drawImage(canvasOrig, left, top, nW, nH, 0, 0, nW, nH);
+      return cOut;
+    }
+
+    function recortarReciboConCajaMovil_(dataUrl, box) {
+      return new Promise(resolve => {
+        if (!dataUrl) return resolve(dataUrl);
+        const img = new Image();
+        img.onload = () => {
+          const W = img.width, H = img.height;
+          const b = box || { xmin: 0, ymin: 0, xmax: 1000, ymax: 1000, rotacionGrados: 0 };
+          const rot = ((parseInt(b.rotacionGrados, 10) || 0) % 360 + 360) % 360;
+
+          let x1 = Math.round((Math.max(0, Number(b.xmin) || 0) / 1000) * W);
+          let y1 = Math.round((Math.max(0, Number(b.ymin) || 0) / 1000) * H);
+          let x2 = Math.round((Math.min(1000, Number(b.xmax) || 1000) / 1000) * W);
+          let y2 = Math.round((Math.min(1000, Number(b.ymax) || 1000) / 1000) * H);
+
+          // Pequeño margen negativo (-0.3%) igual que en PC para evitar filo de mesa
+          const padX = Math.round(W * -0.003);
+          const padY = Math.round(H * -0.003);
+          x1 = Math.max(0, x1 - padX);
+          y1 = Math.max(0, y1 - padY);
+          x2 = Math.min(W, x2 + padX);
+          y2 = Math.min(H, y2 + padY);
+
+          const cropW = x2 - x1;
+          const cropH = y2 - y1;
+          if (cropW < W * 0.12 || cropH < H * 0.12) return resolve(dataUrl);
+
+          const canvas = document.createElement("canvas");
+          const intercambiar = (rot === 90 || rot === 270);
+          canvas.width = intercambiar ? cropH : cropW;
+          canvas.height = intercambiar ? cropW : cropH;
+
+          const ctx = canvas.getContext("2d");
+          ctx.save();
+          if (rot === 90) { ctx.translate(canvas.width, 0); ctx.rotate(Math.PI / 2); }
+          else if (rot === 180) { ctx.translate(canvas.width, canvas.height); ctx.rotate(Math.PI); }
+          else if (rot === 270) { ctx.translate(0, canvas.height); ctx.rotate(-Math.PI / 2); }
+          ctx.drawImage(img, x1, y1, cropW, cropH, 0, 0, cropW, cropH);
+          ctx.restore();
+
+          const canvasLimpio = afeitarBordesResidualesMovil_(canvas);
+
+          const cFinal = document.createElement("canvas");
+          cFinal.width = canvasLimpio.width;
+          cFinal.height = canvasLimpio.height;
+          const ctxF = cFinal.getContext("2d");
+          ctxF.filter = "contrast(1.06) brightness(1.02)";
+          ctxF.drawImage(canvasLimpio, 0, 0);
+
+          resolve(cFinal.toDataURL("image/jpeg", 0.88));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    async function procesarReciboCamara(input, forzar = false, b64RecortadoPrevio = null, ocrDataPrevia = null) {
       const file = input && input.files ? input.files[0] : null;
-      if (!file && !b64Previo) return;
+      if (!file && !b64RecortadoPrevio) return;
 
       const btn = document.getElementById("btnCamaraOCR");
       btn.disabled = true;
       btn.textContent = t("ia_leyendo");
 
       try {
-        const b64 = b64Previo || await comprimirFoto(file);
-        if (input) input.value = "";
+        let b64Final = b64RecortadoPrevio;
+        let ocrData = ocrDataPrevia;
+
+        if (!b64Final) {
+          const b64Original = await comprimirFoto(file);
+          if (input) input.value = "";
+
+          // Paso 1: Pedir lectura OCR + coordenadas box_2d al servidor
+          const det = await llamarAPI({
+            action: "analizarYDetectarBordesMovil",
+            ejecutorUsuario: sesion.usuario,
+            archivoBase64: b64Original,
+            forzarDuplicado: forzar
+          });
+
+          if (!det.ok) {
+            mostrarAviso(det.message || "Error OCR", false);
+            return;
+          }
+
+          ocrData = det.data || {};
+          // Recortar al ras + afeitar mesa en el <canvas> del teléfono
+          b64Final = await recortarReciboConCajaMovil_(b64Original, ocrData.boxRecibo);
+
+          if (ocrData.posibleDuplicado && !forzar) {
+            const dup = ocrData.posibleDuplicado;
+            if (confirm(`⚠️ Posible recibo repetido:\n${dup.fecha} • ${dup.proveedor} • ¥${dup.monto}\n\n¿Guardar de todos modos?`)) {
+              return await procesarReciboCamara(null, true, b64Final, ocrData);
+            }
+            return;
+          }
+        }
+
+        // Paso 2: Subir el recibo ya recortado al ras y registrar en Gastos_Fiscales
+        btn.textContent = t("ia_archivando");
         const sel = document.getElementById("selGenba");
 
         const r = await llamarAPI({
@@ -1104,16 +1281,17 @@
           ejecutorUsuario: sesion.usuario,
           ejecutorNombre: sesion.nombre,
           categoriaFija: document.getElementById("selCategoriaRecibo").value,
-          archivoBase64: b64,
+          archivoBase64: b64Final,
+          ocrDataPrevia: ocrData,
           metodoPago: document.getElementById("selMetodoPago").value,
           motivo: document.getElementById("inpMotivoRecibo").value,
           genba: sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "",
           forzarDuplicado: forzar
         });
 
-        if (!r.ok && r.posibleDuplicado) {
+        if (!r.ok && r.posibleDuplicado && !forzar) {
           if (confirm(`⚠️ ${r.message}\n\nOK?`)) {
-            return await procesarReciboCamara(null, true, b64);
+            return await procesarReciboCamara(null, true, b64Final, ocrData);
           }
           return;
         }
@@ -1123,7 +1301,8 @@
           return;
         }
 
-        mostrarAviso(`✅ ${r.proveedor} • ¥${Number(r.monto).toLocaleString()} (${r.kamoku})`, true);
+        const tagT = r.tNumero ? ` • ${r.tNumero}` : "";
+        mostrarAviso(`✅ ${r.proveedor} • ¥${Number(r.monto).toLocaleString()} (${r.kamoku}${tagT})`, true);
       } catch (e) {
         mostrarAviso(e.message || "Error", false);
       } finally {
